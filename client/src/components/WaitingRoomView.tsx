@@ -11,14 +11,14 @@ import {
   Trash2,
   Star,
   Users,
-  Shield,
+  UserX,
+  WifiOff,
   Layers,
-  Zap,
 } from 'lucide-react';
 import { apiRequest } from '../api/http';
-import { RoomSnapshot, TeamCode } from '../types';
-import { formatLakhs, getFranchiseMeta } from '../utils/format';
-import { FranchiseLogo } from '../utils/franchiseAssets';
+import { FRANCHISES, RoomSnapshot, TeamCode } from '../types';
+import { formatLakhs } from '../utils/format';
+import { FranchiseBannerBackground, FranchiseLogo } from '../utils/franchiseAssets';
 import { RetentionSelectionModal } from './RetentionSelectionModal';
 
 interface WaitingRoomViewProps {
@@ -27,6 +27,7 @@ interface WaitingRoomViewProps {
   onClaimTeam: (teamCode: TeamCode) => void;
   onToggleReady: (ready: boolean) => void;
   onConfigureBots: (mode: 'FILL_EMPTY' | 'CLEAR_BOTS' | 'TOGGLE_TEAM', teamCode?: TeamCode) => void;
+  onRemovePlayer: (teamCode: TeamCode, replaceWithBot?: boolean) => void;
   onStartAuction: () => void;
 }
 
@@ -36,6 +37,7 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
   onClaimTeam,
   onToggleReady,
   onConfigureBots,
+  onRemovePlayer,
   onStartAuction,
 }) => {
   const [copied, setCopied] = useState(false);
@@ -46,6 +48,9 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
   const myTeam = room.teams.find((t) => t.userId === currentUserId);
   const activeCount = room.teams.filter((t) => t.userId !== null || t.isBot).length;
   const humanCount = room.teams.filter((t) => t.userId !== null && !t.isBot).length;
+  const offlineHumanCount = room.teams.filter(
+    (t) => t.userId !== null && !t.isBot && !t.isConnected
+  ).length;
   const botCount = room.teams.filter((t) => t.isBot).length;
 
   const copyCode = () => {
@@ -56,57 +61,58 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Arena Command Header */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-gradient-to-r from-stadium-950 via-stadium-900 to-stadium-950 p-5 shadow-2xl sm:p-7">
-        {/* Subtle accent glow */}
-        <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-amber-500/10 blur-3xl" />
-        <div className="absolute -left-20 -bottom-20 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl" />
-
-        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+      {/* Top Broadcast War-Room Header */}
+      <div className="glass-panel-elevated relative overflow-hidden rounded-2xl p-5 sm:p-6">
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-emerald-300">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Franchise War-Room Lobby</span>
+              <span className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Franchise Draft Room</span>
               </span>
-              <span className="text-xs font-semibold text-slate-300">
+              <span className="text-xs font-medium text-slate-300">
                 Purse: <strong className="font-mono text-amber-300">₹120.00 Cr</strong> • Squad:{' '}
                 <strong className="text-white">18–25</strong> (Max{' '}
-                <strong className="text-sky-300">8 Overseas</strong>) • Registered Pool:{' '}
-                <strong className="text-white">{room.counts.totalLots} Stars</strong>
+                <strong className="text-sky-300">8 Overseas</strong>) • Pool:{' '}
+                <strong className="text-white">{room.counts.totalLots} Players</strong>
               </span>
             </div>
 
-            <h1 className="mt-2 text-2xl font-black uppercase tracking-tight text-white sm:text-3xl lg:text-4xl">
+            <h1 className="mt-2 font-display text-2xl font-black uppercase tracking-wide text-white sm:text-3xl lg:text-4xl">
               {room.name}
             </h1>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-400">
               <span className="flex items-center gap-1.5">
                 <Users className="h-3.5 w-3.5 text-sky-400" />
-                <strong className="text-white">{humanCount}</strong> Live Human{humanCount === 1 ? '' : 's'}
+                <strong className="text-white">{humanCount}</strong> Human Manager{humanCount === 1 ? '' : 's'}
+                {offlineHumanCount > 0 && (
+                  <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
+                    {offlineHumanCount} Offline
+                  </span>
+                )}
               </span>
               <span>•</span>
               <span className="flex items-center gap-1.5">
                 <Bot className="h-3.5 w-3.5 text-purple-400" />
-                <strong className="text-white">{botCount}</strong> Smart AI GM{botCount === 1 ? '' : 's'}
+                <strong className="text-white">{botCount}</strong> AI GM{botCount === 1 ? '' : 's'}
               </span>
               <span>•</span>
-              <span className="text-slate-400">
-                <strong className="text-amber-300">{10 - activeCount}</strong> Open Franchise Slot{10 - activeCount === 1 ? '' : 's'}
+              <span>
+                <strong className="text-amber-300">{10 - activeCount}</strong> Open Seat{10 - activeCount === 1 ? '' : 's'}
               </span>
             </div>
           </div>
 
-          {/* Quick Actions Bar */}
-          <div className="flex flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
-            {/* Copy Room Code Button */}
+          {/* Primary Actions Bar */}
+          <div className="flex flex-wrap items-stretch sm:items-center gap-2.5">
             <button
+              type="button"
               onClick={copyCode}
-              className="flex items-center justify-center gap-2.5 rounded-2xl border border-amber-500/40 bg-amber-500/15 px-4 py-2.5 text-xs font-black text-amber-300 shadow-md shadow-amber-500/10 transition hover:bg-amber-500/25 active:scale-95"
-              title="Click to copy room invite code"
+              className="flex items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20 active:scale-95"
+              title="Copy room invite code"
             >
-              <span className="text-[10px] uppercase text-slate-300">Room Code:</span>
+              <span className="text-[10px] uppercase tracking-wider text-slate-300">Code</span>
               <span className="font-mono text-base font-black tracking-widest text-white">
                 {room.code}
               </span>
@@ -120,58 +126,65 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
             {myTeam && (
               <>
                 <button
+                  type="button"
                   onClick={() => setRetentionTeam(myTeam.teamCode)}
-                  className="flex items-center justify-center gap-2 rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-500/20 to-amber-500/10 px-4 py-2.5 text-xs font-black text-amber-300 transition hover:bg-amber-500/30 shadow-md shadow-amber-500/10 active:scale-95"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-amber-400/35 bg-amber-500/15 px-4 py-2.5 text-xs font-extrabold text-amber-300 transition hover:bg-amber-500/25 active:scale-95"
                 >
                   <Star className="h-4 w-4 fill-current text-amber-400" />
-                  <span>⭐ Retentions & RTM ({myTeam.retentionsCount}/5)</span>
+                  <span>Retentions & RTM ({myTeam.retentionsCount}/5)</span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => onToggleReady(!myTeam.isReady)}
-                  className={`flex items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-black transition active:scale-95 ${
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-extrabold transition active:scale-95 ${
                     myTeam.isReady
-                      ? 'border-emerald-500/60 bg-emerald-500/25 text-emerald-300 shadow-lg shadow-emerald-500/20'
-                      : 'border-white/20 bg-white/10 text-slate-200 hover:bg-white/15'
+                      ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
+                      : 'border-white/20 bg-white/5 text-slate-200 hover:bg-white/10'
                   }`}
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>{myTeam.isReady ? 'READY TO BID! ✓' : 'CLICK TO READY UP'}</span>
+                  <span>{myTeam.isReady ? 'READY TO BID' : 'MARK READY'}</span>
                 </button>
               </>
             )}
 
             {isHost && (
               <button
+                type="button"
                 onClick={onStartAuction}
                 disabled={activeCount < 2}
-                className="flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-6 py-3 text-sm font-black text-stadium-950 shadow-xl shadow-amber-500/25 transition hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                className="btn-sports-paddle flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-display text-base font-black uppercase tracking-wider text-stadium-950 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Play className="h-4 w-4 fill-current" />
-                <span>START MEGA AUCTION ({activeCount}/10)</span>
+                <span>Start Auction ({activeCount}/10)</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Host Bot Management Strip */}
+        {/* Host Control Bar */}
         {isHost && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-stadium-950/80 p-3.5 backdrop-blur-md">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-stadium-950/90 p-3.5">
             <div className="flex items-center gap-2.5 text-xs text-slate-300">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/20 text-amber-300">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-300">
                 <Crown className="h-4 w-4" />
               </div>
               <span>
-                <strong className="text-white">Host War-Room Controls:</strong> Fill empty franchise slots with Smart AI GMs or invite friends with room code <strong className="font-mono text-amber-300">{room.code}</strong>.
+                <strong className="text-white">Host Controls:</strong> Share code{' '}
+                <strong className="font-mono text-amber-300">{room.code}</strong>, configure AI GMs, or remove offline players.
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
+                type="button"
                 onClick={async () => {
                   setAutoApplying2025(true);
                   try {
-                    await apiRequest(`/api/rooms/${room.code}/retentions/auto-2025`, { method: 'POST' });
+                    await apiRequest(`/api/rooms/${room.code}/retentions/auto-2025`, {
+                      method: 'POST',
+                    });
                   } catch {
                     // Handled
                   } finally {
@@ -179,25 +192,27 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
                   }
                 }}
                 disabled={autoApplying2025}
-                className="flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-black text-amber-300 hover:bg-amber-500/25 transition disabled:opacity-50"
-                title="Automatically sets real 2025 IPL retentions for all 10 franchises"
+                className="flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/20 transition disabled:opacity-50"
+                title="Apply official 2025 IPL retentions for all 10 franchises"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>{autoApplying2025 ? 'Applying 2025 Retentions...' : '⚡ Auto-Fill Official 2025 Retentions'}</span>
+                <span>{autoApplying2025 ? 'Applying 2025 Retentions...' : 'Official 2025 Retentions'}</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => onConfigureBots('FILL_EMPTY')}
-                className="flex items-center gap-1.5 rounded-xl border border-purple-500/40 bg-purple-500/15 px-3.5 py-2 text-xs font-black text-purple-300 hover:bg-purple-500/25 transition"
+                className="flex items-center gap-1.5 rounded-lg border border-purple-500/35 bg-purple-500/15 px-3 py-2 text-xs font-bold text-purple-300 hover:bg-purple-500/25 transition"
               >
                 <Bot className="h-3.5 w-3.5" />
-                <span>Fill Empty with AI GMs</span>
+                <span>Fill Empty with AI</span>
               </button>
 
               {botCount > 0 && (
                 <button
+                  type="button"
                   onClick={() => onConfigureBots('CLEAR_BOTS')}
-                  className="flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-black text-rose-300 hover:bg-rose-500/20 transition"
+                  className="flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Clear Bots</span>
@@ -208,127 +223,148 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
         )}
       </div>
 
-      {/* 10 IPL Franchises Selection Grid - Broadcast War Room Desks */}
-      <div className="grid gap-4.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      {/* 10 IPL Franchises Selection Grid — Generous Spacing + Team Flag Banner Backdrops */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 sm:gap-5">
         {room.teams.map((t) => {
           const isMine = t.userId === currentUserId;
           const isOtherHuman = Boolean(t.userId && t.userId !== currentUserId && !t.isBot);
+          const isOfflineHuman = isOtherHuman && !t.isConnected;
           const canClaim = !isMine && !isOtherHuman;
+          const franchiseMeta = FRANCHISES.find((f) => f.code === t.teamCode);
 
           return (
             <div
               key={t.teamCode}
-              className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border transition-all duration-300 ${
+              className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border transition-all duration-200 ${
                 isMine
-                  ? 'border-amber-400 bg-gradient-to-b from-[#131d38] via-[#090f22] to-[#040817] shadow-2xl shadow-amber-500/25 ring-2 ring-amber-400/50 scale-[1.02]'
-                  : isOtherHuman
-                    ? 'border-white/15 bg-gradient-to-b from-[#0f172a] to-[#060a14] shadow-md opacity-90'
-                    : 'border-white/10 bg-gradient-to-b from-[#0e1628]/90 to-[#050813] hover:border-amber-400/40 hover:shadow-xl'
+                  ? 'border-amber-400 shadow-xl shadow-black/60 ring-1 ring-amber-400/60'
+                  : isOfflineHuman
+                    ? 'border-rose-500/45 shadow-lg'
+                    : isOtherHuman
+                      ? 'border-white/20 shadow-md'
+                      : 'border-white/10 hover:border-amber-400/50 shadow-lg'
               }`}
             >
-              {/* Franchise Official Colors Strip */}
+              {/* Unique Franchise Flag / Banner Graphic Backdrop */}
+              <FranchiseBannerBackground
+                teamCode={t.teamCode}
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-60 transition-opacity duration-300 group-hover:opacity-80"
+              />
+              {/* Legibility Gradient Scrim */}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#060911]/55 via-[#060911]/80 to-[#060911]/95" />
+
+              {/* Top Official Franchise Ribbon */}
               <div
-                className="h-2 w-full shadow-sm"
+                className="relative z-10 h-1.5 w-full"
                 style={{
                   background: `linear-gradient(90deg, ${t.primaryColor}, ${t.secondaryColor || t.primaryColor})`,
                 }}
               />
 
-              <div className="p-4 sm:p-5">
-                {/* Official Crest & Franchise Name - No Overlap Collision */}
+              <div className="relative z-10 p-4 sm:p-5">
+                {/* Franchise Crest & Identity */}
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl bg-stadium-950/90 border border-white/15 p-2 shadow-inner">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-stadium-950/90 p-1.5 shadow-inner">
                     <FranchiseLogo teamCode={t.teamCode} size="md" />
                   </div>
 
                   <div className="min-w-0">
-                    <h3 className="font-display text-base font-black uppercase tracking-wide text-white leading-tight">
+                    <h3 className="font-display text-lg font-black uppercase leading-tight tracking-wide text-white">
                       {t.teamName}
                     </h3>
-                    <div className="mt-0.5 flex items-center gap-1.5">
+                    <div className="mt-1 flex items-center gap-1.5">
                       <span
-                        className="rounded px-1.5 py-0.2 text-[10px] font-black text-stadium-950 uppercase"
+                        className="rounded px-1.5 py-0.5 text-[10px] font-black uppercase text-stadium-950"
                         style={{ backgroundColor: t.primaryColor }}
                       >
                         {t.teamCode}
                       </span>
-                      <span className="text-[11px] font-semibold text-slate-400">Franchise</span>
+                      <span className="truncate text-[11px] font-medium text-slate-300">
+                        {franchiseMeta?.tagline || 'IPL Franchise'}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Broadcast Purse & RTM Telemetry - Clean Single-Line Formatting */}
-                <div className="mt-3.5 rounded-2xl border border-white/10 bg-stadium-950/90 p-3 shadow-inner">
+                {/* Purse & Retention Telemetry */}
+                <div className="mt-4 rounded-xl border border-white/10 bg-stadium-950/85 p-3 backdrop-blur-sm">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-slate-400">
-                      Purse
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      Purse Left
                     </span>
-                    <span className="font-display font-black text-base text-amber-300 tabular-nums">
+                    <span className="font-display text-lg font-black tabular-nums text-amber-300">
                       {formatLakhs(t.purseRemainingLakhs)}
                     </span>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between border-t border-white/5 pt-2 text-[11px]">
-                    <span className="font-bold text-sky-300">
-                      🃏 {t.rtmCardsRemaining} RTM
+                  <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1 font-bold text-sky-300">
+                      <Layers className="h-3 w-3" />
+                      {t.rtmCardsRemaining} RTM
                     </span>
 
-                    {t.retentionsCount > 0 ? (
-                      <span className="font-bold text-amber-300">
-                        ⭐ {t.retentionsCount} Retained
-                      </span>
-                    ) : (
-                      <span className="text-slate-500">0 Retained</span>
-                    )}
+                    <span className={t.retentionsCount > 0 ? 'font-bold text-amber-300' : 'text-slate-500'}>
+                      {t.retentionsCount} Retained
+                    </span>
 
-                    <span className="font-bold text-slate-300">
+                    <span className="font-mono font-bold text-slate-300">
                       {t.squadCount}/25
                     </span>
                   </div>
                 </div>
 
-                {/* Owner GM Desk Status */}
-                <div className="mt-3 rounded-xl border border-white/10 bg-stadium-950/70 p-2.5">
+                {/* Desk Manager Status */}
+                <div className="mt-3 rounded-xl border border-white/10 bg-stadium-950/80 px-3 py-2 backdrop-blur-sm">
                   {isMine ? (
-                    <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <UserCheck className="h-4 w-4 text-amber-400 shrink-0" />
-                        <span className="truncate font-display font-black text-xs text-amber-300 uppercase">
+                        <UserCheck className="h-4 w-4 shrink-0 text-amber-400" />
+                        <span className="truncate font-display text-xs font-black uppercase text-amber-300">
                           YOU ({t.ownerName})
                         </span>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${
+                        className={`shrink-0 rounded px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${
                           t.isReady
-                            ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/50'
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                             : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                         }`}
                       >
-                        {t.isReady ? 'READY ✓' : 'NOT READY'}
+                        {t.isReady ? 'READY' : 'WAIT'}
                       </span>
                     </div>
                   ) : isOtherHuman ? (
-                    <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
-                        <span className="truncate font-bold text-xs text-white">{t.ownerName}</span>
+                        {t.isConnected ? (
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                        ) : (
+                          <WifiOff className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                        )}
+                        <span className="truncate text-xs font-bold text-white">{t.ownerName}</span>
                       </div>
-                      <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-black uppercase text-slate-300">
-                        {t.isReady ? 'READY' : 'CLAIMED'}
+                      <span
+                        className={`shrink-0 rounded px-2 py-0.5 text-[9px] font-black uppercase ${
+                          t.isConnected
+                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                            : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        }`}
+                      >
+                        {t.isConnected ? (t.isReady ? 'ONLINE • READY' : 'ONLINE') : 'OFFLINE'}
                       </span>
                     </div>
                   ) : t.isBot ? (
-                    <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <Bot className="h-3.5 w-3.5 text-purple-400 shrink-0" />
-                        <span className="truncate font-bold text-xs text-purple-300">{t.ownerName}</span>
+                        <Bot className="h-3.5 w-3.5 shrink-0 text-purple-400" />
+                        <span className="truncate text-xs font-bold text-purple-300">{t.ownerName}</span>
                       </div>
-                      <span className="shrink-0 rounded-full bg-purple-500/20 border border-purple-500/30 px-2 py-0.5 text-[9px] font-black text-purple-300 uppercase">
+                      <span className="shrink-0 rounded border border-purple-500/30 bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-black uppercase text-purple-300">
                         {t.botStrategy || 'AI GM'}
                       </span>
                     </div>
                   ) : (
-                    <div className="text-center text-xs font-bold text-slate-500 uppercase tracking-wider py-0.5">
+                    <div className="py-0.5 text-center text-xs font-bold uppercase tracking-wider text-slate-400">
                       Open Franchise Desk
                     </div>
                   )}
@@ -337,46 +373,78 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
                 {/* Manage Retentions Trigger */}
                 {(isMine || (isHost && !isOtherHuman)) && (
                   <button
+                    type="button"
                     onClick={() => setRetentionTeam(t.teamCode)}
-                    className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2 text-xs font-black uppercase tracking-wider text-amber-300 transition hover:bg-amber-500/20 active:scale-98"
+                    className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2 text-xs font-extrabold uppercase tracking-wider text-amber-300 transition hover:bg-amber-500/20 active:scale-95"
                   >
                     <Star className="h-3.5 w-3.5 fill-current text-amber-400" />
-                    <span>Manage Retentions ({t.retentionsCount}/5)</span>
+                    <span>Retentions ({t.retentionsCount}/5)</span>
                   </button>
                 )}
               </div>
 
-              {/* Action Claim / Takeover Buttons */}
-              <div className="border-t border-white/10 bg-stadium-950/80 p-3 sm:px-4">
+              {/* Action Footer */}
+              <div className="relative z-10 border-t border-white/10 bg-stadium-950/90 p-3 sm:px-4">
                 <div className="flex items-center gap-2">
                   {canClaim && (
                     <button
+                      type="button"
                       onClick={() => onClaimTeam(t.teamCode)}
-                      className="flex-1 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-2.5 font-display text-xs font-black uppercase tracking-wider text-stadium-950 shadow-md transition hover:brightness-110 active:scale-95"
+                      className="btn-sports-paddle flex-1 rounded-xl py-2.5 font-display text-xs font-black uppercase tracking-wider text-stadium-950"
                     >
                       {t.isBot ? `Take Over ${t.teamCode}` : `Claim ${t.teamCode}`}
                     </button>
                   )}
 
                   {isMine && (
-                    <div className="flex-1 rounded-xl bg-amber-500/20 border border-amber-400/40 py-2.5 text-center font-display text-xs font-black uppercase tracking-wider text-amber-300">
-                      ✓ Your Franchise
+                    <div className="flex-1 rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-center font-display text-xs font-black uppercase tracking-wider text-amber-300">
+                      Your Franchise
                     </div>
                   )}
 
-                  {isOtherHuman && (
+                  {isOtherHuman && !isHost && (
                     <div className="flex-1 rounded-xl bg-white/5 py-2.5 text-center text-xs font-bold text-slate-400">
-                      Claimed by Player
+                      {isOfflineHuman ? 'Manager Offline' : 'Claimed'}
                     </div>
+                  )}
+
+                  {isOtherHuman && isHost && (
+                    <>
+                      <div className="flex-1 rounded-xl bg-white/5 py-2 px-2 text-center text-[11px] font-bold text-slate-300 truncate">
+                        {isOfflineHuman ? 'Offline Slot' : 'Human GM'}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Remove ${t.ownerName || 'this player'} from ${t.teamCode}?`
+                            )
+                          ) {
+                            onRemovePlayer(t.teamCode, false);
+                          }
+                        }}
+                        className={`flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
+                          isOfflineHuman
+                            ? 'border-rose-500/50 bg-rose-500/20 text-rose-200 hover:bg-rose-500/35'
+                            : 'border-white/15 bg-white/5 text-slate-300 hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-300'
+                        }`}
+                        title={`Remove ${t.ownerName || 'player'} from ${t.teamCode}`}
+                      >
+                        <UserX className="h-3.5 w-3.5" />
+                        <span>{isOfflineHuman ? 'Remove Offline' : 'Kick'}</span>
+                      </button>
+                    </>
                   )}
 
                   {isHost && !t.userId && (
                     <button
+                      type="button"
                       onClick={() => onConfigureBots('TOGGLE_TEAM', t.teamCode)}
-                      className="rounded-xl border border-white/10 bg-stadium-900 px-3 py-2 text-xs font-bold text-purple-300 hover:bg-purple-500/20 transition"
+                      className="rounded-xl border border-white/10 bg-stadium-900 px-3 py-2.5 text-xs font-bold text-purple-300 hover:bg-purple-500/20 transition"
                       title={t.isBot ? 'Remove AI Bot' : 'Assign AI Bot'}
                     >
-                      {t.isBot ? '−Bot' : '+Bot'}
+                      {t.isBot ? '-Bot' : '+Bot'}
                     </button>
                   )}
                 </div>
@@ -400,7 +468,7 @@ export const WaitingRoomView: React.FC<WaitingRoomViewProps> = ({
           isOpen={Boolean(retentionTeam)}
           onClose={() => setRetentionTeam(null)}
           onSaveSuccess={() => {
-            // Real-time snapshot will automatically update via socket
+            // Real-time snapshot updates via socket
           }}
         />
       )}

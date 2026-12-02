@@ -205,6 +205,42 @@ export function registerSocketHandlers(io: SocketIOServer): void {
       }
     );
 
+    socket.on(
+      'room:remove_player',
+      (
+        payload: {
+          roomCode?: string;
+          teamCode?: string;
+          replaceWithBot?: boolean;
+        },
+        ack?: unknown
+      ) => {
+        try {
+          const code = String(payload?.roomCode || '')
+            .trim()
+            .toUpperCase();
+          const teamCode = String(payload?.teamCode || '')
+            .trim()
+            .toUpperCase() as TeamCode;
+          const result = auctionEngine.removePlayerFromTeam({
+            roomCode: code,
+            hostUserId: user.id,
+            teamCode,
+            replaceWithBot: payload?.replaceWithBot,
+          });
+          if (result.removedUserId) {
+            io.to(`room:${code}`).emit('room:player_removed', {
+              teamCode,
+              removedUserId: result.removedUserId,
+            });
+          }
+          safeAck(ack, { ok: true, room: result.snapshot });
+        } catch (err) {
+          handleSocketError(err, ack, socket);
+        }
+      }
+    );
+
     socket.on('auction:start', (payload: { roomCode?: string }, ack?: unknown) => {
       try {
         const code = String(payload?.roomCode || '')
@@ -665,6 +701,24 @@ export function registerSocketHandlers(io: SocketIOServer): void {
             participants: Array.from(peers!.values()),
           });
         }
+      }
+    );
+
+    // Server-relayed SFU-style audio bridge for >4 peers and mobile CGNAT fallback
+    socket.on(
+      'voice:audio_frame',
+      (payload: { roomCode?: string; ulaw?: ArrayBuffer | Uint8Array; sampleRate?: number }) => {
+        if (!payload?.roomCode || !payload?.ulaw) return;
+        const code = String(payload.roomCode).trim().toUpperCase();
+        const peers = activeVoiceRooms.get(code);
+        const peer = peers?.get(socket.id);
+        if (!peer || peer.muted) return;
+        socket.to(`voice:${code}`).emit('voice:audio_frame', {
+          fromSocketId: socket.id,
+          userId: peer.userId,
+          ulaw: payload.ulaw,
+          sampleRate: payload.sampleRate || 16000,
+        });
       }
     );
 

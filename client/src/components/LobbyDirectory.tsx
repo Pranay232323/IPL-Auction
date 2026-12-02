@@ -10,6 +10,9 @@ import {
   Gavel,
   Trophy,
   Database,
+  Trash2,
+  Globe,
+  Lock,
 } from 'lucide-react';
 import { apiRequest } from '../api/http';
 import { useAuth } from '../context/AuthContext';
@@ -36,6 +39,8 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
   const [preferredTeam, setPreferredTeam] = useState<TeamCode>('CSK');
   const [fillBots, setFillBots] = useState<boolean>(true);
   const [creating, setCreating] = useState(false);
+  const [deletingCode, setDeletingCode] = useState<string | null>(null);
+  const [clearingPast, setClearingPast] = useState(false);
 
   const [joinCode, setJoinCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -97,8 +102,44 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
     }
   };
 
+  const handleDeleteRoom = async (room: PublicRoomSummary) => {
+    if (!window.confirm(`Delete "${room.name}" (#${room.code}) permanently?`)) return;
+    setError(null);
+    setDeletingCode(room.code);
+    try {
+      await apiRequest(`/api/rooms/${room.code}`, { method: 'DELETE' });
+      setRooms((prev) => prev.filter((r) => r.code !== room.code));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete room');
+    } finally {
+      setDeletingCode(null);
+    }
+  };
+
+  const handleClearPastRooms = async () => {
+    if (!window.confirm('Delete all completed and empty past auction rooms from the directory?')) {
+      return;
+    }
+    setError(null);
+    setClearingPast(true);
+    try {
+      await apiRequest('/api/rooms/past/cleanup', { method: 'DELETE' });
+      await fetchRooms();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to clear past games');
+    } finally {
+      setClearingPast(false);
+    }
+  };
+
+  const hasPastGames = rooms.some(
+    (r) =>
+      r.status === 'COMPLETED' ||
+      ((r.connectedHumans ?? 0) === 0 && (r.hostUserId === user?.id || r.status !== 'ACTIVE'))
+  );
+
   return (
-    <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
+    <div className="mx-auto max-w-7xl px-3 py-5 sm:px-6">
       {error && (
         <div className="mb-5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-300">
           {error}
@@ -107,24 +148,26 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left Column: Create Room + Join by Code */}
-        <div className="space-y-6 lg:col-span-5">
+        <div className="space-y-5 lg:col-span-5">
           {/* Create Room Form */}
-          <div className="rounded-2xl border border-white/15 bg-stadium-900/95 p-5 shadow-xl">
-            <div className="mb-4 flex items-center gap-2.5">
-              <div className="rounded-lg bg-amber-500/20 p-2 text-amber-400">
+          <div className="glass-panel-elevated rounded-2xl p-5 sm:p-6">
+            <div className="mb-4 flex items-center gap-3 border-b border-white/10 pb-3.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-400">
                 <PlusCircle className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-white">Host New IPL Auction</h2>
+                <h2 className="font-display text-xl font-black uppercase tracking-wide text-white">
+                  Host New IPL Auction
+                </h2>
                 <p className="text-xs text-slate-400">
-                  10 Franchises • ₹120.00 Cr Purse • 588 Players
+                  10 Franchises • ₹120.00 Cr Purse • 588 Registered Stars
                 </p>
               </div>
             </div>
 
             <form onSubmit={handleCreateRoom} className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-300">
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
                   Auction Room Name
                 </label>
                 <input
@@ -140,8 +183,8 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-300">
-                    Your Starting Team
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Starting Franchise
                   </label>
                   <select
                     value={preferredTeam}
@@ -157,8 +200,8 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-300">
-                    Bid Timer
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Bid Clock
                   </label>
                   <select
                     value={timerSeconds}
@@ -173,32 +216,34 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setVisibility('PUBLIC')}
-                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
                     visibility === 'PUBLIC'
                       ? 'border-amber-400 bg-amber-500/15 text-amber-300'
-                      : 'border-white/10 bg-stadium-950 text-slate-400'
+                      : 'border-white/10 bg-stadium-950 text-slate-400 hover:text-white'
                   }`}
                 >
-                  🌐 Public Room
+                  <Globe className="h-3.5 w-3.5" />
+                  <span>Public Room</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setVisibility('PRIVATE')}
-                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
                     visibility === 'PRIVATE'
                       ? 'border-amber-400 bg-amber-500/15 text-amber-300'
-                      : 'border-white/10 bg-stadium-950 text-slate-400'
+                      : 'border-white/10 bg-stadium-950 text-slate-400 hover:text-white'
                   }`}
                 >
-                  🔒 Invite Code Only
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Invite Code Only</span>
                 </button>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-stadium-950 p-3">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-stadium-950/90 p-3">
                 <input
                   type="checkbox"
                   checked={fillBots}
@@ -210,7 +255,7 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
                     Auto-fill empty slots with Smart AI Franchise GMs
                   </div>
                   <div className="text-slate-400">
-                    Real friends joining before start can still claim any bot-held franchise!
+                    Friends joining before start can still claim any AI-held franchise.
                   </div>
                 </div>
               </label>
@@ -218,7 +263,7 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
               <button
                 type="submit"
                 disabled={creating}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 px-4 py-3 text-sm font-extrabold text-stadium-950 shadow-lg shadow-amber-500/20 transition hover:brightness-110 disabled:opacity-50"
+                className="btn-sports-paddle flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-display text-base font-black uppercase tracking-wider text-stadium-950 disabled:opacity-50"
               >
                 <Gavel className="h-4 w-4" />
                 <span>{creating ? 'Creating Arena...' : 'Create 10-Team Auction Room'}</span>
@@ -227,8 +272,8 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
           </div>
 
           {/* Join by Code */}
-          <div className="rounded-2xl border border-white/15 bg-stadium-900/95 p-5 shadow-xl">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-extrabold text-white">
+          <div className="glass-panel rounded-2xl p-5">
+            <h3 className="mb-3 flex items-center gap-2 font-display text-base font-black uppercase tracking-wide text-white">
               <Hash className="h-4 w-4 text-sky-400" />
               <span>Join Room with 6-Digit Code</span>
             </h3>
@@ -237,7 +282,7 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
                 type="text"
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                placeholder="ENTER CODE (e.g. IPL9X4)"
+                placeholder="ENTER CODE (E.G. IPL9X4)"
                 maxLength={8}
                 className="flex-1 rounded-xl border border-white/15 bg-stadium-950 px-3.5 py-2.5 font-mono text-base sm:text-sm font-bold uppercase tracking-widest text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none"
               />
@@ -254,25 +299,39 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
 
         {/* Right Column: Public Rooms Directory */}
         <div className="lg:col-span-7">
-          <div className="flex h-full flex-col rounded-2xl border border-white/15 bg-stadium-900/95 p-5 shadow-xl">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="glass-panel-elevated flex h-full flex-col rounded-2xl p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10 pb-3.5">
               <div>
-                <h2 className="text-base font-extrabold text-white">
-                  Live Multiplayer Auction Rooms
+                <h2 className="font-display text-xl font-black uppercase tracking-wide text-white">
+                  Live & Past Auction Rooms
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Independent server-authoritative rooms • Join up to 10 players per room
+                  Server-authoritative multiplayer rooms • Manage or resume lobbies
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {hasPastGames && (
+                  <button
+                    type="button"
+                    disabled={clearingPast}
+                    onClick={() => void handleClearPastRooms()}
+                    className="flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                    title="Delete completed and abandoned past games"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{clearingPast ? 'Clearing...' : 'Delete Past Games'}</span>
+                  </button>
+                )}
                 <button
+                  type="button"
                   onClick={onOpenCatalog}
                   className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/10"
                 >
                   <Database className="h-3.5 w-3.5 text-amber-400" />
-                  <span>Explore 588 Players</span>
+                  <span>588 Players</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => void fetchRooms()}
                   className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/10"
                 >
@@ -287,8 +346,8 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
                 <Gavel className="mb-3 h-10 w-10 text-amber-400/70" />
                 <div className="text-sm font-bold text-white">No public auction rooms yet</div>
                 <p className="mt-1 max-w-sm text-xs text-slate-400">
-                  Create the first room on the left, share the 6-character room code with up to 9
-                  friends (or fill empty franchises with Smart AI GMs), and drop the hammer!
+                  Create a room on the left, share the 6-character code with friends (or fill
+                  open seats with AI GMs), and drop the hammer.
                 </p>
               </div>
             ) : (
@@ -296,26 +355,33 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
                 {rooms.map((r) => {
                   const statusBadge =
                     r.status === 'WAITING'
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                       : r.status === 'ACTIVE'
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                         : r.status === 'PAUSED'
-                          ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
-                          : 'bg-purple-500/20 text-purple-300 border-purple-500/30';
+                          ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                          : 'bg-slate-500/15 text-slate-300 border-slate-500/30';
+
+                  const canDelete =
+                    r.hostUserId === user?.id ||
+                    r.status === 'COMPLETED' ||
+                    (r.connectedHumans ?? 0) === 0;
 
                   return (
                     <div
                       key={r.id}
-                      className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-stadium-950/90 p-4 transition hover:border-amber-500/40 sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-stadium-950/90 p-4 transition hover:border-amber-500/35 sm:flex-row sm:items-center"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-extrabold text-white">{r.name}</span>
+                          <span className="truncate text-sm font-extrabold text-white">
+                            {r.name}
+                          </span>
                           <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
                             #{r.code}
                           </span>
                           <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase ${statusBadge}`}
+                            className={`rounded border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${statusBadge}`}
                           >
                             {r.status}
                           </span>
@@ -325,6 +391,11 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
                           <span className="inline-flex items-center gap-1 text-slate-200">
                             <Users className="h-3.5 w-3.5 text-emerald-400" />
                             {r.humanCount}/10 Humans
+                            {(r.connectedHumans ?? 0) > 0 && (
+                              <span className="text-[10px] text-emerald-400 font-semibold">
+                                ({r.connectedHumans} online)
+                              </span>
+                            )}
                           </span>
                           {r.botCount > 0 && (
                             <span className="inline-flex items-center gap-1">
@@ -334,30 +405,45 @@ export const LobbyDirectory: React.FC<LobbyDirectoryProps> = ({
                           )}
                           <span className="inline-flex items-center gap-1">
                             <Clock className="h-3.5 w-3.5 text-sky-400" />
-                            {r.timerSeconds}s Timer
+                            {r.timerSeconds}s Clock
                           </span>
-                          <span>
+                          <span className="font-mono">
                             Sold: {r.soldCount}/{r.totalPlayers}
                           </span>
                         </div>
                       </div>
 
-                      <button
-                        onClick={() => onEnterRoom(r.code)}
-                        className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-amber-500 hover:text-stadium-950"
-                      >
-                        {r.status === 'COMPLETED' ? (
-                          <>
-                            <Trophy className="h-3.5 w-3.5" />
-                            <span>View AI Rankings</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Enter Room</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onEnterRoom(r.code)}
+                          className="flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl bg-white/10 px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-amber-500 hover:text-stadium-950"
+                        >
+                          {r.status === 'COMPLETED' ? (
+                            <>
+                              <Trophy className="h-3.5 w-3.5" />
+                              <span>View Rankings</span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Enter Room</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </>
+                          )}
+                        </button>
+
+                        {canDelete && (
+                          <button
+                            type="button"
+                            disabled={deletingCode === r.code}
+                            onClick={() => void handleDeleteRoom(r)}
+                            className="flex items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-rose-300 transition hover:bg-rose-500/25 hover:text-rose-200 disabled:opacity-40"
+                            title={`Delete room #${r.code}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         )}
-                      </button>
+                      </div>
                     </div>
                   );
                 })}

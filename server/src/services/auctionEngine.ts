@@ -450,9 +450,12 @@ export class AuctionEngineManager {
     id: string;
     code: string;
     name: string;
+    hostUserId: string;
+    hostName: string;
     status: RoomStatus;
     timerSeconds: number;
     humanCount: number;
+    connectedHumans: number;
     botCount: number;
     soldCount: number;
     totalPlayers: number;
@@ -462,11 +465,14 @@ export class AuctionEngineManager {
     const rows = db
       .prepare(
         `SELECT
-          r.id, r.code, r.name, r.status, r.timer_seconds, r.player_pool_limit, r.created_at,
+          r.id, r.code, r.name, r.host_user_id, COALESCE(u.display_name, 'Host') as host_name,
+          r.status, r.timer_seconds, r.player_pool_limit, r.created_at,
           SUM(CASE WHEN rt.user_id IS NOT NULL AND rt.is_bot = 0 THEN 1 ELSE 0 END) as human_count,
+          SUM(CASE WHEN rt.user_id IS NOT NULL AND rt.is_bot = 0 AND rt.is_connected = 1 THEN 1 ELSE 0 END) as connected_humans,
           SUM(CASE WHEN rt.is_bot = 1 THEN 1 ELSE 0 END) as bot_count,
           (SELECT COUNT(*) FROM auction_lots al WHERE al.room_id = r.id AND al.status = 'SOLD') as sold_count
         FROM rooms r
+        LEFT JOIN users u ON u.id = r.host_user_id
         LEFT JOIN room_teams rt ON rt.room_id = r.id
         WHERE r.visibility = 'PUBLIC'
         GROUP BY r.id
@@ -479,11 +485,14 @@ export class AuctionEngineManager {
         id: string;
         code: string;
         name: string;
+        host_user_id: string;
+        host_name: string;
         status: RoomStatus;
         timer_seconds: number;
         player_pool_limit: number;
         created_at: string;
         human_count: number;
+        connected_humans: number;
         bot_count: number;
         sold_count: number;
       }[];
@@ -492,14 +501,101 @@ export class AuctionEngineManager {
       id: r.id,
       code: r.code,
       name: r.name,
+      hostUserId: r.host_user_id,
+      hostName: r.host_name,
       status: r.status,
       timerSeconds: r.timer_seconds,
       humanCount: r.human_count || 0,
+      connectedHumans: r.connected_humans || 0,
       botCount: r.bot_count || 0,
       soldCount: r.sold_count || 0,
       totalPlayers: r.player_pool_limit,
       createdAt: r.created_at,
     }));
+  }
+
+  deleteRoom(params: { roomCode: string; requesterUserId: string }): { deletedCode: string } {
+    const db = getDb();
+    const code = params.roomCode.trim().toUpperCase();
+    const room = db
+      .prepare('SELECT id, code, host_user_id, status FROM rooms WHERE code = ?')
+      .get(code) as
+      | { id: string; code: string; host_user_id: string; status: RoomStatus }
+      | undefined;
+
+    if (!room) {
+      throw new AuctionEngineError('Room not found.', 404);
+    }
+
+    const connectedRow = db
+      .prepare(
+        'SELECT COUNT(*) as cnt FROM room_teams WHERE room_id = ? AND user_id IS NOT NULL AND is_bot = 0 AND is_connected = 1'
+      )
+      .get(room.id) as { cnt: number };
+
+    const isHost = room.host_user_id === params.requesterUserId;
+    const isPastOrEmpty = room.status === 'COMPLETED' || (connectedRow?.cnt || 0) === 0;
+
+    if (!isHost && !isPastOrEmpty) {
+      throw new AuctionEngineError(
+        'Only the room host can delete an active auction with connected players.',
+        403
+      );
+    }
+
+    const rt = this.runtimes.get(room.id);
+    if (rt) {
+      this.clearRuntimeTimers(rt);
+      this.runtimes.delete(room.id);
+    }
+
+    this.io?.to(this.socketRoomKey(code)).emit('room:deleted', {
+      code,
+      message: 'This auction room has been deleted from the lobby.',
+    });
+
+    db.prepare('DELETE FROM rooms WHERE id = ?').run(room.id);
+    return { deletedCode: code };
+  }
+
+  clearPastRooms(params: { requesterUserId: string }): { deletedCount: number } {
+    const db = getDb();
+    const candidates = db
+      .prepare(
+        `SELECT r.id, r.code, r.host_user_id, r.status,
+          (SELECT COUNT(*) FROM room_teams rt WHERE rt.room_id = r.id AND rt.user_id IS NOT NULL AND rt.is_bot = 0 AND rt.is_connected = 1) as connected_cnt
+         FROM rooms r
+         WHERE r.visibility = 'PUBLIC'`
+      )
+      .all() as {
+        id: string;
+        code: string;
+        host_user_id: string;
+        status: RoomStatus;
+        connected_cnt: number;
+      }[];
+
+    let deletedCount = 0;
+    for (const r of candidates) {
+      const canDelete =
+        r.status === 'COMPLETED' ||
+        (r.connected_cnt === 0 && (r.host_user_id === params.requesterUserId || r.status !== 'ACTIVE'));
+      if (!canDelete) continue;
+
+      const rt = this.runtimes.get(r.id);
+      if (rt) {
+        this.clearRuntimeTimers(rt);
+        this.runtimes.delete(r.id);
+      }
+      this.io?.to(this.socketRoomKey(r.code)).emit('room:deleted', {
+        code: r.code,
+        message: 'Past room cleared from lobby.',
+      });
+      db.prepare('DELETE FROM rooms WHERE id = ?').run(r.id);
+      deletedCount += 1;
+    }
+
+    return { deletedCount };
   }
 
   claimTeam(params: {
@@ -682,6 +778,88 @@ export class AuctionEngineManager {
     const snapshot = this.getRoomSnapshot(code);
     this.broadcastRoomState(code, snapshot);
     return snapshot;
+  }
+
+  removePlayerFromTeam(params: {
+    roomCode: string;
+    hostUserId: string;
+    teamCode: TeamCode;
+    replaceWithBot?: boolean;
+  }): { snapshot: RoomSnapshot; removedUserId: string | null } {
+    const db = getDb();
+    const code = params.roomCode.trim().toUpperCase();
+    if (!VALID_TEAM_CODES.has(params.teamCode)) {
+      throw new AuctionEngineError('Invalid IPL franchise code.', 400);
+    }
+
+    const room = db
+      .prepare('SELECT id, host_user_id, status FROM rooms WHERE code = ?')
+      .get(code) as
+      | { id: string; host_user_id: string; status: RoomStatus }
+      | undefined;
+
+    if (!room) throw new AuctionEngineError('Room not found.', 404);
+    if (room.host_user_id !== params.hostUserId) {
+      throw new AuctionEngineError('Only the room host can remove a franchise manager.', 403);
+    }
+    if (room.status === 'COMPLETED') {
+      throw new AuctionEngineError('Auction is already completed.', 400);
+    }
+
+    const slot = db
+      .prepare('SELECT user_id, owner_name, is_bot, is_connected FROM room_teams WHERE room_id = ? AND team_code = ?')
+      .get(room.id, params.teamCode) as
+      | { user_id: string | null; owner_name: string | null; is_bot: number; is_connected: number }
+      | undefined;
+
+    if (!slot) throw new AuctionEngineError('Franchise slot not found.', 404);
+    if (!slot.user_id || slot.is_bot === 1) {
+      throw new AuctionEngineError(`${params.teamCode} does not have a human manager to remove.`, 400);
+    }
+    if (slot.user_id === room.host_user_id) {
+      throw new AuctionEngineError('The host cannot kick themselves from their own franchise.', 400);
+    }
+
+    const removedUserId = slot.user_id;
+    const removedName = slot.owner_name || 'Player';
+    const shouldReplaceBot = Boolean(params.replaceWithBot) || room.status !== 'WAITING';
+
+    if (shouldReplaceBot) {
+      const strat = BOT_STRATEGIES[Math.floor(Math.random() * BOT_STRATEGIES.length)];
+      db.prepare(
+        `UPDATE room_teams
+         SET user_id = NULL, owner_name = ?, is_bot = 1, bot_strategy = ?, is_ready = 1, is_connected = 0
+         WHERE room_id = ? AND team_code = ?`
+      ).run(`AI GM (${params.teamCode})`, strat, room.id, params.teamCode);
+
+      this.insertSystemChat(
+        room.id,
+        `🤖 Host removed ${slot.is_connected ? '' : 'offline '}manager ${removedName} from ${params.teamCode} and assigned AI GM (${params.teamCode}).`
+      );
+    } else {
+      db.prepare(
+        `UPDATE room_teams
+         SET user_id = NULL, owner_name = NULL, is_bot = 0, bot_strategy = NULL, is_ready = 0, is_connected = 0
+         WHERE room_id = ? AND team_code = ?`
+      ).run(room.id, params.teamCode);
+
+      this.insertSystemChat(
+        room.id,
+        `🚪 Host removed ${slot.is_connected ? '' : 'offline '}manager ${removedName} from ${params.teamCode}. Desk is now open!`
+      );
+    }
+
+    const rt = this.getOrCreateRuntime(room.id, code);
+    rt.passedTeams.delete(params.teamCode);
+
+    const snapshot = this.getRoomSnapshot(code);
+    this.broadcastRoomState(code, snapshot);
+
+    if (room.status === 'ACTIVE' && shouldReplaceBot) {
+      this.scheduleBotConsideration(rt);
+    }
+
+    return { snapshot, removedUserId };
   }
 
   markConnectionStatus(roomCode: string, userId: string, connected: boolean): void {
@@ -921,7 +1099,7 @@ export class AuctionEngineManager {
     if (rt.isTransitioning) {
       throw new AuctionEngineError('Gavel has already fallen on this lot.', 409);
     }
-    if (rt.timerEndsAt && Date.now() > rt.timerEndsAt + 250) {
+    if (rt.timerEndsAt && Date.now() > rt.timerEndsAt + 600) {
       throw new AuctionEngineError('Bidding countdown has expired.', 409);
     }
 
@@ -1320,92 +1498,101 @@ export class AuctionEngineManager {
     this.clearRuntimeTimers(rt);
     rt.timerEndsAt = null;
 
-    const db = getDb();
-    const room = db
-      .prepare('SELECT * FROM rooms WHERE id = ?')
-      .get(rt.roomId) as
-      | { id: string; code: string; status: RoomStatus; current_lot_id: string | null }
-      | undefined;
+    try {
+      const db = getDb();
+      const room = db
+        .prepare('SELECT * FROM rooms WHERE id = ?')
+        .get(rt.roomId) as
+        | { id: string; code: string; status: RoomStatus; current_lot_id: string | null }
+        | undefined;
 
-    if (!room || !room.current_lot_id) {
-      rt.isTransitioning = false;
-      return;
-    }
-
-    const lot = db
-      .prepare(
-        `SELECT l.*, p.*
-         FROM auction_lots l
-         JOIN players p ON p.id = l.player_id
-         WHERE l.id = ?`
-      )
-      .get(room.current_lot_id) as
-      | (PlayerRecord & {
-        lot_id_val?: string;
-        lot_number: number;
-        current_bid_lakhs: number | null;
-        current_bidder_team: TeamCode | null;
-        status: LotStatus;
-      })
-      | undefined;
-
-    if (!lot) {
-      rt.isTransitioning = false;
-      return;
-    }
-
-    const lotId = room.current_lot_id;
-    const playerDto = mapPlayerToDTO(lot);
-
-    if (lot.current_bidder_team && lot.current_bid_lakhs !== null) {
-      const winner = lot.current_bidder_team;
-      const price = lot.current_bid_lakhs;
-      const origTeamCode = (lot.previous_team || null) as TeamCode | null;
-
-      const canTriggerRtm =
-        Boolean(origTeamCode) &&
-        VALID_TEAM_CODES.has(origTeamCode!) &&
-        origTeamCode !== winner &&
-        this.canTeamExerciseRtm(room.id, origTeamCode!, lot, price);
-
-      if (canTriggerRtm) {
-        this.initiateRtmPrompt(
-          rt,
-          room,
-          lot as PlayerRecord & { lot_number: number },
-          playerDto,
-          origTeamCode!,
-          winner,
-          price
-        );
+      if (!room || !room.current_lot_id) {
+        rt.isTransitioning = false;
         return;
       }
 
-      this.finalizeSoldLotInternal(rt, room.id, lotId, playerDto, winner, price, false);
-      return;
-    } else {
-      db.prepare(
-        `UPDATE auction_lots SET status = 'UNSOLD', updated_at = datetime('now') WHERE id = ?`
-      ).run(lotId);
+      const lot = db
+        .prepare(
+          `SELECT l.*, p.*
+           FROM auction_lots l
+           JOIN players p ON p.id = l.player_id
+           WHERE l.id = ?`
+        )
+        .get(room.current_lot_id) as
+        | (PlayerRecord & {
+          lot_id_val?: string;
+          lot_number: number;
+          current_bid_lakhs: number | null;
+          current_bidder_team: TeamCode | null;
+          status: LotStatus;
+        })
+        | undefined;
 
-      this.insertSystemChat(
-        room.id,
-        `❌ UNSOLD: ${playerDto.name} (Base ${formatCurrencyLakhs(lot.base_price_lakhs)}) goes unsold.`
-      );
+      if (!lot) {
+        rt.isTransitioning = false;
+        return;
+      }
 
-      const snapshot = this.getRoomSnapshot(rt.roomCode);
-      this.io?.to(this.socketRoomKey(rt.roomCode)).emit('auction:lot_unsold', {
-        lotId,
-        player: playerDto,
-        counts: snapshot.counts,
-      });
-      this.broadcastRoomState(rt.roomCode, snapshot);
+      const lotId = room.current_lot_id;
+      const playerDto = mapPlayerToDTO(lot);
+
+      if (lot.current_bidder_team && lot.current_bid_lakhs !== null) {
+        const winner = lot.current_bidder_team;
+        const price = lot.current_bid_lakhs;
+        const origTeamCode = (lot.previous_team || null) as TeamCode | null;
+
+        const canTriggerRtm =
+          Boolean(origTeamCode) &&
+          VALID_TEAM_CODES.has(origTeamCode!) &&
+          origTeamCode !== winner &&
+          this.canTeamExerciseRtm(room.id, origTeamCode!, lot, price);
+
+        if (canTriggerRtm) {
+          this.initiateRtmPrompt(
+            rt,
+            room,
+            lot as PlayerRecord & { lot_number: number },
+            playerDto,
+            origTeamCode!,
+            winner,
+            price
+          );
+          return;
+        }
+
+        this.finalizeSoldLotInternal(rt, room.id, lotId, playerDto, winner, price, false);
+        return;
+      } else {
+        db.prepare(
+          `UPDATE auction_lots SET status = 'UNSOLD', updated_at = datetime('now') WHERE id = ?`
+        ).run(lotId);
+
+        this.insertSystemChat(
+          room.id,
+          `❌ UNSOLD: ${playerDto.name} (Base ${formatCurrencyLakhs(lot.base_price_lakhs)}) goes unsold.`
+        );
+
+        const snapshot = this.getRoomSnapshot(rt.roomCode);
+        this.io?.to(this.socketRoomKey(rt.roomCode)).emit('auction:lot_unsold', {
+          lotId,
+          player: playerDto,
+          counts: snapshot.counts,
+        });
+        this.broadcastRoomState(rt.roomCode, snapshot);
+      }
+
+      rt.intermissionTimeout = setTimeout(() => {
+        rt.intermissionTimeout = null;
+        this.advanceToNextLot(rt);
+      }, 3000);
+    } catch (err) {
+      console.error('Error in finalizeCurrentLot:', err);
+      rt.isTransitioning = false;
+      rt.intermissionTimeout = setTimeout(() => {
+        rt.intermissionTimeout = null;
+        this.advanceToNextLot(rt);
+      }, 1500);
     }
-
-    rt.intermissionTimeout = setTimeout(() => {
-      rt.intermissionTimeout = null;
-      this.advanceToNextLot(rt);
-    }, 3000);
   }
 
   private canTeamExerciseRtm(
@@ -2221,196 +2408,199 @@ export class AuctionEngineManager {
     }
 
     const rt = this.getOrCreateRuntime(room.id, code);
+    if (rt.isTransitioning || rt.rtmState) return;
+    rt.isTransitioning = true;
+    this.clearRuntimeTimers(rt);
 
-    // If current lot is ON_BLOCK and there are AI bots in the room, simulate bot competition
-    // up to the player's fair value capability rather than underselling them!
-    const actualLotId = room.current_lot_id;
-    if (actualLotId) {
-      const lotRow = db
-        .prepare(
-          `SELECT l.id AS lot_id, l.*, p.*
-           FROM auction_lots l
-           JOIN players p ON p.id = l.player_id
-           WHERE l.id = ?`
-        )
-        .get(actualLotId) as
-        | (PlayerRecord & {
-          lot_id: string;
-          lot_number: number;
-          current_bid_lakhs: number | null;
-          current_bidder_team: TeamCode | null;
-          status: LotStatus;
-        })
-        | undefined;
+    try {
+      const actualLotId = room.current_lot_id;
+      if (actualLotId) {
+        const lotRow = db
+          .prepare(
+            `SELECT l.id AS lot_id, l.*, p.*
+             FROM auction_lots l
+             JOIN players p ON p.id = l.player_id
+             WHERE l.id = ?`
+          )
+          .get(actualLotId) as
+          | (PlayerRecord & {
+            lot_id: string;
+            lot_number: number;
+            current_bid_lakhs: number | null;
+            current_bidder_team: TeamCode | null;
+            status: LotStatus;
+          })
+          | undefined;
 
-      if (lotRow && lotRow.status === 'ON_BLOCK') {
-        const bots = db
-          .prepare('SELECT * FROM room_teams WHERE room_id = ? AND is_bot = 1')
-          .all(room.id) as {
-            team_code: TeamCode;
-            bot_strategy: BotStrategy | null;
-            purse_remaining_lakhs: number;
-            squad_count: number;
-            overseas_count: number;
-          }[];
+        if (lotRow && lotRow.status === 'ON_BLOCK') {
+          const bots = db
+            .prepare('SELECT * FROM room_teams WHERE room_id = ? AND is_bot = 1')
+            .all(room.id) as {
+              team_code: TeamCode;
+              bot_strategy: BotStrategy | null;
+              purse_remaining_lakhs: number;
+              squad_count: number;
+              overseas_count: number;
+            }[];
 
-        if (bots.length > 0) {
-          const playerDto = mapPlayerToDTO(lotRow);
-          const fairVal = estimateFairValueLakhs(playerDto);
-          const currentBid = lotRow.current_bid_lakhs || 0;
-          const currentBidder = lotRow.current_bidder_team;
+          if (bots.length > 0) {
+            const playerDto = mapPlayerToDTO(lotRow);
+            const fairVal = estimateFairValueLakhs(playerDto);
+            const currentBid = lotRow.current_bid_lakhs || 0;
+            const currentBidder = lotRow.current_bidder_team;
 
-          const interestedBots: { teamCode: TeamCode; ceiling: number }[] = [];
+            const interestedBots: { teamCode: TeamCode; ceiling: number }[] = [];
 
-          for (const bot of bots) {
-            if (bot.squad_count >= room.max_squad_size) continue;
-            if (playerDto.isOverseas && bot.overseas_count >= room.max_overseas) continue;
+            for (const bot of bots) {
+              if (bot.squad_count >= room.max_squad_size) continue;
+              if (playerDto.isOverseas && bot.overseas_count >= room.max_overseas) continue;
 
-            const slotsNeededForMin = Math.max(0, room.min_squad_size - bot.squad_count - 1);
-            const safeSpendable = bot.purse_remaining_lakhs - slotsNeededForMin * 30;
-            if (lotRow.base_price_lakhs > safeSpendable) continue;
+              const slotsNeededForMin = Math.max(0, room.min_squad_size - bot.squad_count - 1);
+              const safeSpendable = bot.purse_remaining_lakhs - slotsNeededForMin * 30;
+              if (lotRow.base_price_lakhs > safeSpendable) continue;
 
-            const roleCounts = db
-              .prepare(
-                `SELECT p.role, COUNT(*) as cnt
-                 FROM auction_lots l
-                 JOIN players p ON p.id = l.player_id
-                 WHERE l.room_id = ? AND l.sold_to_team = ? AND l.status = 'SOLD'
-                 GROUP BY p.role`
-              )
-              .all(room.id, bot.team_code) as { role: string; cnt: number }[];
+              const roleCounts = db
+                .prepare(
+                  `SELECT p.role, COUNT(*) as cnt
+                   FROM auction_lots l
+                   JOIN players p ON p.id = l.player_id
+                   WHERE l.room_id = ? AND l.sold_to_team = ? AND l.status = 'SOLD'
+                   GROUP BY p.role`
+                )
+                .all(room.id, bot.team_code) as { role: string; cnt: number }[];
 
-            const rMap: Record<string, number> = { WK: 0, BAT: 0, AR: 0, BOWL: 0 };
-            for (const rc of roleCounts) rMap[rc.role] = rc.cnt;
+              const rMap: Record<string, number> = { WK: 0, BAT: 0, AR: 0, BOWL: 0 };
+              for (const rc of roleCounts) rMap[rc.role] = rc.cnt;
 
-            let multiplier = 0.96;
-            if (bot.bot_strategy === 'AGGRESSIVE') multiplier = 1.08;
-            else if (bot.bot_strategy === 'STAR_HUNTER') {
-              multiplier = playerDto.overallRating >= 90 ? 1.10 : 0.88;
-            } else if (bot.bot_strategy === 'MONEYBALL') {
-              multiplier = playerDto.overallRating >= 91 ? 0.90 : 1.05;
-            }
+              let multiplier = 0.96;
+              if (bot.bot_strategy === 'AGGRESSIVE') multiplier = 1.08;
+              else if (bot.bot_strategy === 'STAR_HUNTER') {
+                multiplier = playerDto.overallRating >= 90 ? 1.10 : 0.88;
+              } else if (bot.bot_strategy === 'MONEYBALL') {
+                multiplier = playerDto.overallRating >= 91 ? 0.90 : 1.05;
+              }
 
-            if (playerDto.role === 'WK' && rMap.WK === 0) multiplier *= 1.12;
-            else if (playerDto.role === 'WK' && rMap.WK >= 3) multiplier *= 0.50;
-            if (playerDto.role === 'BOWL' && rMap.BOWL < 4) multiplier *= 1.06;
-            if (playerDto.role === 'AR' && rMap.AR < 3) multiplier *= 1.06;
+              if (playerDto.role === 'WK' && rMap.WK === 0) multiplier *= 1.12;
+              else if (playerDto.role === 'WK' && rMap.WK >= 3) multiplier *= 0.50;
+              if (playerDto.role === 'BOWL' && rMap.BOWL < 4) multiplier *= 1.06;
+              if (playerDto.role === 'AR' && rMap.AR < 3) multiplier *= 1.06;
 
-            const seed =
-              (bot.team_code.charCodeAt(0) * 31 +
-                bot.team_code.charCodeAt(1) * 17 +
-                playerDto.id * 13) %
-              100;
+              const seed =
+                (bot.team_code.charCodeAt(0) * 31 +
+                  bot.team_code.charCodeAt(1) * 17 +
+                  playerDto.id * 13) %
+                100;
 
-            if (playerDto.overallRating <= 78 && seed < 62 && bot.squad_count < 14) continue;
-            if (playerDto.overallRating <= 81 && seed < 40) continue;
+              if (playerDto.overallRating <= 78 && seed < 62 && bot.squad_count < 14) continue;
+              if (playerDto.overallRating <= 81 && seed < 40) continue;
 
-            const affinityFactor = 0.90 + (seed / 100) * 0.18;
+              const affinityFactor = 0.90 + (seed / 100) * 0.18;
 
-            // Authentic franchise single-player budget cap based on remaining purse and superstar tier
-            const maxSinglePlayerBudgetLakhs = Math.min(
-              safeSpendable,
-              Math.round(
-                bot.purse_remaining_lakhs *
-                (playerDto.overallRating >= 96 ? 0.16 : playerDto.overallRating >= 92 ? 0.13 : 0.09)
-              )
-            );
-            const hardRatingCeiling =
-              playerDto.overallRating >= 96
-                ? 1750
-                : playerDto.overallRating >= 93
-                  ? 1400
-                  : playerDto.overallRating >= 90
-                    ? 1050
-                    : playerDto.overallRating >= 86
-                      ? 700
-                      : 450;
-            const budgetCappedCeiling = Math.min(hardRatingCeiling, maxSinglePlayerBudgetLakhs);
-
-            const maxWilling = Math.min(
-              budgetCappedCeiling,
-              Math.round((fairVal * multiplier * affinityFactor) / 5) * 5
-            );
-
-            if (maxWilling >= lotRow.base_price_lakhs) {
-              interestedBots.push({ teamCode: bot.team_code, ceiling: maxWilling });
-            }
-          }
-
-          interestedBots.sort((a, b) => b.ceiling - a.ceiling);
-          const eligibleBots = interestedBots.filter((b) => b.ceiling > currentBid);
-
-          if (eligibleBots.length > 0) {
-            const topBot = eligibleBots[0];
-            let winningPrice = lotRow.base_price_lakhs;
-
-            if (eligibleBots.length >= 2) {
-              const secondCeiling = Math.max(eligibleBots[1].ceiling, currentBid);
-              winningPrice = Math.min(
-                topBot.ceiling,
-                getNextMinimumBidLakhs(lotRow.base_price_lakhs, secondCeiling, eligibleBots[1].teamCode)
+              const maxSinglePlayerBudgetLakhs = Math.min(
+                safeSpendable,
+                Math.round(
+                  bot.purse_remaining_lakhs *
+                  (playerDto.overallRating >= 96 ? 0.16 : playerDto.overallRating >= 92 ? 0.13 : 0.09)
+                )
               );
-            } else if (currentBid > 0) {
-              winningPrice = Math.min(
-                topBot.ceiling,
-                getNextMinimumBidLakhs(lotRow.base_price_lakhs, currentBid, currentBidder)
+              const hardRatingCeiling =
+                playerDto.overallRating >= 96
+                  ? 1750
+                  : playerDto.overallRating >= 93
+                    ? 1400
+                    : playerDto.overallRating >= 90
+                      ? 1050
+                      : playerDto.overallRating >= 86
+                        ? 700
+                        : 450;
+              const budgetCappedCeiling = Math.min(hardRatingCeiling, maxSinglePlayerBudgetLakhs);
+
+              const maxWilling = Math.min(
+                budgetCappedCeiling,
+                Math.round((fairVal * multiplier * affinityFactor) / 5) * 5
               );
-            } else {
-              winningPrice = lotRow.base_price_lakhs;
+
+              if (maxWilling >= lotRow.base_price_lakhs) {
+                interestedBots.push({ teamCode: bot.team_code, ceiling: maxWilling });
+              }
             }
 
-            winningPrice = Math.max(lotRow.base_price_lakhs, winningPrice);
+            interestedBots.sort((a, b) => b.ceiling - a.ceiling);
+            const eligibleBots = interestedBots.filter((b) => b.ceiling > currentBid);
 
-            const newBidId = uuidv4();
-            const nowIso = new Date().toISOString();
+            if (eligibleBots.length > 0) {
+              const topBot = eligibleBots[0];
+              let winningPrice = lotRow.base_price_lakhs;
 
-            db.prepare(
-              `UPDATE auction_lots
-               SET current_bid_lakhs = ?, current_bidder_team = ?
-               WHERE id = ?`
-            ).run(winningPrice, topBot.teamCode, actualLotId);
+              if (eligibleBots.length >= 2) {
+                const secondCeiling = Math.max(eligibleBots[1].ceiling, currentBid);
+                winningPrice = Math.min(
+                  topBot.ceiling,
+                  getNextMinimumBidLakhs(lotRow.base_price_lakhs, secondCeiling, eligibleBots[1].teamCode)
+                );
+              } else if (currentBid > 0) {
+                winningPrice = Math.min(
+                  topBot.ceiling,
+                  getNextMinimumBidLakhs(lotRow.base_price_lakhs, currentBid, currentBidder)
+                );
+              } else {
+                winningPrice = lotRow.base_price_lakhs;
+              }
 
-            db.prepare(
-              `INSERT INTO auction_bids (id, lot_id, team_code, amount_lakhs, created_at)
-               VALUES (?, ?, ?, ?, ?)`
-            ).run(newBidId, actualLotId, topBot.teamCode, winningPrice, nowIso);
+              winningPrice = Math.max(lotRow.base_price_lakhs, winningPrice);
 
-            this.insertSystemChat(
-              room.id,
-              `⚡ Pass to AI: ${topBot.teamCode} placed top bid at ${formatCurrencyLakhs(winningPrice)}!`
-            );
+              const newBidId = uuidv4();
+              const nowIso = new Date().toISOString();
 
-            // IMMEDIATELY emit auction:bid_placed so client board updates the price and leading logo with ZERO LAG!
-            const createdBid: BidEntryDTO = {
-              id: newBidId,
-              lotId: actualLotId,
-              playerId: playerDto.id,
-              playerName: playerDto.name,
-              teamCode: topBot.teamCode,
-              amountLakhs: winningPrice,
-              createdAt: nowIso,
-            };
+              db.prepare(
+                `UPDATE auction_lots
+                 SET current_bid_lakhs = ?, current_bidder_team = ?
+                 WHERE id = ?`
+              ).run(winningPrice, topBot.teamCode, actualLotId);
 
-            rt.timerEndsAt = Date.now() + 450;
-            const midSnapshot = this.getRoomSnapshot(code);
-            this.io?.to(this.socketRoomKey(code)).emit('auction:bid_placed', {
-              bid: createdBid,
-              currentLot: midSnapshot.currentLot,
-              timerEndsAt: rt.timerEndsAt,
-              serverNow: Date.now(),
-              passedTeams: [],
-            });
-            this.broadcastRoomState(code, midSnapshot);
+              db.prepare(
+                `INSERT INTO bids (id, room_id, lot_id, player_id, team_code, user_id, amount_lakhs, created_at)
+                 VALUES (?, ?, ?, ?, ?, NULL, ?, ?)`
+              ).run(newBidId, room.id, actualLotId, playerDto.id, topBot.teamCode, winningPrice, nowIso);
 
-            // Brief 350ms delay so players see the bid hit the board and hear the blip before gavel falls!
-            setTimeout(() => {
-              rt.isTransitioning = false;
-              this.finalizeCurrentLot(rt);
-            }, 350);
-            return;
+              this.insertSystemChat(
+                room.id,
+                `⚡ Pass to AI: ${topBot.teamCode} placed top bid at ${formatCurrencyLakhs(winningPrice)}!`
+              );
+
+              const createdBid: BidEntryDTO = {
+                id: newBidId,
+                lotId: actualLotId,
+                playerId: playerDto.id,
+                playerName: playerDto.name,
+                teamCode: topBot.teamCode,
+                amountLakhs: winningPrice,
+                createdAt: nowIso,
+              };
+
+              rt.timerEndsAt = Date.now() + 450;
+              const midSnapshot = this.getRoomSnapshot(code);
+              this.io?.to(this.socketRoomKey(code)).emit('auction:bid_placed', {
+                bid: createdBid,
+                currentLot: midSnapshot.currentLot,
+                timerEndsAt: rt.timerEndsAt,
+                serverNow: Date.now(),
+                passedTeams: [],
+              });
+              this.broadcastRoomState(code, midSnapshot);
+
+              rt.intermissionTimeout = setTimeout(() => {
+                rt.intermissionTimeout = null;
+                rt.isTransitioning = false;
+                this.finalizeCurrentLot(rt);
+              }, 350);
+              return;
+            }
           }
         }
       }
+    } catch (err) {
+      console.error('Error in skipOrHammerCurrentLot:', err);
     }
 
     rt.isTransitioning = false;

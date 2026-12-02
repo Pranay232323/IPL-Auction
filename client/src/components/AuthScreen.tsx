@@ -74,61 +74,62 @@ export const AuthScreen: React.FC = () => {
       <div className="grid items-center gap-10 lg:grid-cols-12">
         {/* Left Hero Pitch */}
         <div className="space-y-6 lg:col-span-7">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/50 bg-gradient-to-r from-amber-500/25 via-amber-500/10 to-transparent px-4 py-1.5 text-xs font-black uppercase tracking-widest text-amber-300 shadow-md">
+          <div className="inline-flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3.5 py-1 text-xs font-extrabold uppercase tracking-widest text-amber-300">
             <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-            <span>STAR SPORTS 1 HD • TATA IPL 2026 PLAYER AUCTION ARENA</span>
+            <span>TATA IPL 2026 • OFFICIAL PLAYER AUCTION ARENA</span>
           </div>
 
-          <h1 className="font-display text-4xl font-black leading-tight tracking-tight text-white sm:text-6xl">
-            BUILD THE ULTIMATE IPL DYNASTY WITH{' '}
-            <span className="gold-gradient-text drop-shadow-[0_2px_12px_rgba(245,158,11,0.3)]">
+          <h1 className="font-display text-4xl font-black leading-[1.02] tracking-tight text-white sm:text-6xl">
+            COMMAND THE AUCTION TABLE WITH{' '}
+            <span className="gold-gradient-text">
               ₹120 CRORE PURSE
             </span>
           </h1>
 
           <p className="max-w-xl text-base leading-relaxed text-slate-300">
-            Take command of an official IPL franchise alongside <strong className="text-white">10 live franchise managers</strong>. 
-            Raise your paddle for <strong className="text-amber-300">588 registered cricket superstars</strong> with real photos and official team crests, 
-            use strategic <strong className="text-sky-300">RTM Challenge Cards</strong>, and unleash our <strong className="text-emerald-300">7-Factor AI Potential Engine</strong> to simulate the full IPL season & playoffs.
+            Take charge of an official IPL franchise alongside <strong className="text-white">10 live managers</strong>.
+            Bid on <strong className="text-amber-300">588 registered IPL players</strong>, deploy{' '}
+            <strong className="text-sky-300">Right-To-Match (RTM) Cards</strong>, communicate over{' '}
+            <strong className="text-emerald-300">Hybrid Live Voice</strong>, and simulate the full season & playoffs.
           </p>
 
-          {/* Feature Grid - Sports Broadcast Tiles */}
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-            <div className="sports-card p-4">
-              <Users className="mb-2.5 h-6 w-6 text-amber-400" />
-              <div className="font-display text-sm font-black uppercase text-white">10 Franchises</div>
+          {/* Feature Grid - Broadcast Studio Plates */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="sports-card p-3.5">
+              <Users className="mb-2 h-5 w-5 text-amber-400" />
+              <div className="font-display text-base font-black uppercase text-white">10 Franchises</div>
               <div className="text-xs text-slate-400">Live Humans + AI GMs</div>
             </div>
-            <div className="sports-card p-4">
-              <Gavel className="mb-2.5 h-6 w-6 text-sky-400" />
-              <div className="font-display text-sm font-black uppercase text-white">588 Real Stars</div>
-              <div className="text-xs text-slate-400">Real Photos & Crests</div>
+            <div className="sports-card p-3.5">
+              <Gavel className="mb-2 h-5 w-5 text-sky-400" />
+              <div className="font-display text-base font-black uppercase text-white">588 Players</div>
+              <div className="text-xs text-slate-400">Real Stats & Crests</div>
             </div>
-            <div className="sports-card p-4">
-              <Mic className="mb-2.5 h-6 w-6 text-emerald-400" />
-              <div className="font-display text-sm font-black uppercase text-white">Voice & Chat</div>
-              <div className="text-xs text-slate-400">LiveKit WebRTC Call</div>
+            <div className="sports-card p-3.5">
+              <Mic className="mb-2 h-5 w-5 text-emerald-400" />
+              <div className="font-display text-base font-black uppercase text-white">Live Voice</div>
+              <div className="text-xs text-slate-400">Mobile + Desktop SFU</div>
             </div>
-            <div className="sports-card p-4">
-              <Trophy className="mb-2.5 h-6 w-6 text-purple-400" />
-              <div className="font-display text-sm font-black uppercase text-white">AI Season Sim</div>
+            <div className="sports-card p-3.5">
+              <Trophy className="mb-2 h-5 w-5 text-purple-400" />
+              <div className="font-display text-base font-black uppercase text-white">Season Sim</div>
               <div className="text-xs text-slate-400">Playing XI & Playoffs</div>
             </div>
           </div>
 
           {/* 10 Official Franchise Crests Strip */}
-          <div className="pt-2">
-            <div className="mb-3 text-xs font-black uppercase tracking-wider text-slate-400">
-              Official 10 IPL Franchises Ready for Draft
+          <div className="pt-1">
+            <div className="mb-2.5 text-xs font-extrabold uppercase tracking-wider text-slate-400">
+              Official 10 IPL Franchises
             </div>
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap gap-2">
               {FRANCHISES.map((f) => (
                 <div
                   key={f.code}
-                  className="flex items-center gap-2 rounded-2xl border border-white/10 bg-stadium-950/80 px-3 py-1.5 shadow-sm transition hover:border-amber-400/50 hover:bg-stadium-900"
+                  className="flex items-center gap-2 rounded-lg border border-white/10 bg-stadium-900/90 px-2.5 py-1.5 transition hover:border-amber-400/40"
                 >
                   <FranchiseLogo teamCode={f.code} size="xs" />
-                  <span className="font-display text-xs font-black text-white">{f.code}</span>
+                  <span className="font-display text-xs font-black tracking-wide text-white">{f.code}</span>
                 </div>
               ))}
             </div>
@@ -137,7 +138,7 @@ export const AuthScreen: React.FC = () => {
 
         {/* Right Auth Card */}
         <div className="lg:col-span-5">
-          <div className="rounded-3xl border border-white/15 bg-gradient-to-b from-[#0f172a]/95 to-[#050914] p-6 shadow-2xl sm:p-8">
+          <div className="glass-panel-elevated rounded-2xl p-6 sm:p-7">
             {/* Mode Switcher */}
             <div className="mb-5 grid grid-cols-3 rounded-xl bg-stadium-950 p-1 border border-white/10">
               <button
@@ -148,7 +149,7 @@ export const AuthScreen: React.FC = () => {
                 }}
                 className={`rounded-lg py-2 text-xs font-bold transition ${
                   mode === 'guest'
-                    ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-stadium-950 shadow'
+                    ? 'bg-amber-500 text-stadium-950'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -162,7 +163,7 @@ export const AuthScreen: React.FC = () => {
                 }}
                 className={`rounded-lg py-2 text-xs font-bold transition ${
                   mode === 'login'
-                    ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-stadium-950 shadow'
+                    ? 'bg-amber-500 text-stadium-950'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -176,7 +177,7 @@ export const AuthScreen: React.FC = () => {
                 }}
                 className={`rounded-lg py-2 text-xs font-bold transition ${
                   mode === 'register'
-                    ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-stadium-950 shadow'
+                    ? 'bg-amber-500 text-stadium-950'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >

@@ -46,6 +46,7 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
 
   const [voiceParticipants, setVoiceParticipants] = useState<VoicePeerMeta[]>([]);
   const [hammerBanner, setHammerBanner] = useState<{
+    lotId?: string;
     type: 'SOLD' | 'UNSOLD';
     player: PlayerDTO;
     teamCode?: TeamCode;
@@ -74,16 +75,53 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
   const syncServerClock = useCallback((serverNow?: number) => {
     if (typeof serverNow === 'number') {
       const currentOffset = serverNow - Date.now();
-      // Only trigger a React state re-render if clock drift exceeds 400ms or on initial load
       if (
         serverOffsetRef.current === 0 ||
-        Math.abs(currentOffset - serverOffsetRef.current) > 400
+        Math.abs(currentOffset - serverOffsetRef.current) > 600
       ) {
         serverOffsetRef.current = currentOffset;
         setServerOffsetMs(currentOffset);
       }
     }
   }, []);
+
+  // Auto-clear hammerBanner if lot changes or after 4.5s fail-safe so mobile never stays trapped on overlay
+  useEffect(() => {
+    if (!hammerBanner) return;
+    if (
+      room?.rtmPrompt ||
+      (room?.currentLot?.status === 'ON_BLOCK' &&
+        hammerBanner.lotId &&
+        room.currentLot.lotId !== hammerBanner.lotId)
+    ) {
+      setHammerBanner(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setHammerBanner((curr) => (curr === hammerBanner ? null : curr));
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, [hammerBanner, room?.currentLot?.lotId, room?.currentLot?.status, room?.rtmPrompt]);
+
+  const emitWithAckToast = useCallback(
+    (event: string, payload: Record<string, unknown>) => {
+      if (!socket) {
+        showToast('Connecting to live server...');
+        return;
+      }
+      if (!socket.connected) {
+        socket.connect();
+        showToast('Reconnecting to auction server — please tap again.');
+        return;
+      }
+      socket.emit(event, payload, (res?: { ok?: boolean; error?: string }) => {
+        if (res && res.ok === false && res.error) {
+          showToast(res.error);
+        }
+      });
+    },
+    [socket, showToast]
+  );
 
   // Initial REST snapshot load + analysis if COMPLETED
   useEffect(() => {
@@ -147,6 +185,13 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
     const onRoomState = (nextSnap: RoomSnapshot) => {
       setRoom(nextSnap);
       syncServerClock(nextSnap.serverNow);
+      if (nextSnap.rtmPrompt) {
+        setHammerBanner(null);
+      } else if (nextSnap.currentLot?.status === 'ON_BLOCK') {
+        setHammerBanner((curr) =>
+          curr && curr.lotId && curr.lotId !== nextSnap.currentLot?.lotId ? null : curr
+        );
+      }
     };
 
     const onLotStarted = (data: {
@@ -175,7 +220,6 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
       timerEndsAt: number;
       serverNow: number;
     }) => {
-      syncServerClock(data.serverNow);
       setRoom((prev) => {
         if (!prev) return prev;
         if (prev.timerEndsAt === data.timerEndsAt) return prev;
@@ -213,6 +257,7 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
     };
 
     const onLotSold = (data: {
+      lotId?: string;
       player: PlayerDTO;
       soldToTeam: TeamCode;
       soldPriceLakhs: number;
@@ -233,6 +278,7 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
         };
       });
       setHammerBanner({
+        lotId: data.lotId,
         type: 'SOLD',
         player: data.player,
         teamCode: data.soldToTeam,
@@ -240,9 +286,10 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
       });
     };
 
-    const onLotUnsold = (data: { player: PlayerDTO }) => {
+    const onLotUnsold = (data: { lotId?: string; player: PlayerDTO }) => {
       playUnsoldStamp();
       setHammerBanner({
+        lotId: data.lotId,
         type: 'UNSOLD',
         player: data.player,
       });
@@ -325,6 +372,17 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
       showToast(data.error);
     };
 
+    const onRoomDeleted = (data: { message?: string }) => {
+      showToast(data?.message || 'Auction room was deleted.');
+      onExitRoom();
+    };
+
+    const onPlayerRemoved = (data: { teamCode: TeamCode; removedUserId: string }) => {
+      if (data.removedUserId === user.id) {
+        showToast(`Host removed you from ${data.teamCode}.`);
+      }
+    };
+
     socket.on('room:state', onRoomState);
     socket.on('auction:lot_started', onLotStarted);
     socket.on('auction:tick', onTick);
@@ -344,6 +402,8 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
     socket.on('trade:window_opened', onTradeWindowOpened);
     socket.on('trade:window_closed', onTradeWindowClosed);
     socket.on('auction:error', onAuctionError);
+    socket.on('room:deleted', onRoomDeleted);
+    socket.on('room:player_removed', onPlayerRemoved);
 
     return () => {
       socket.emit('room:leave', { roomCode });
@@ -367,8 +427,10 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
       socket.off('trade:window_opened', onTradeWindowOpened);
       socket.off('trade:window_closed', onTradeWindowClosed);
       socket.off('auction:error', onAuctionError);
+      socket.off('room:deleted', onRoomDeleted);
+      socket.off('room:player_removed', onPlayerRemoved);
     };
-  }, [socket, roomCode, showToast, syncServerClock]);
+  }, [socket, roomCode, showToast, syncServerClock, onExitRoom, user.id]);
 
   const handleRtmDecision = useCallback(
     (decision: 'MATCH' | 'DECLINE') => {
@@ -506,15 +568,18 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
               room={room}
               currentUserId={user.id}
               onClaimTeam={(teamCode) =>
-                socket?.emit('room:claim_team', { roomCode, teamCode })
+                emitWithAckToast('room:claim_team', { roomCode, teamCode })
               }
               onToggleReady={(isReady) =>
-                socket?.emit('room:ready', { roomCode, isReady })
+                emitWithAckToast('room:ready', { roomCode, isReady })
               }
               onConfigureBots={(mode, teamCode) =>
-                socket?.emit('room:configure_bots', { roomCode, mode, teamCode })
+                emitWithAckToast('room:configure_bots', { roomCode, mode, teamCode })
               }
-              onStartAuction={() => socket?.emit('auction:start', { roomCode })}
+              onRemovePlayer={(teamCode, replaceWithBot) =>
+                emitWithAckToast('room:remove_player', { roomCode, teamCode, replaceWithBot })
+              }
+              onStartAuction={() => emitWithAckToast('auction:start', { roomCode })}
             />
           </div>
 
@@ -593,7 +658,7 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
           {mobileTab !== 'stage' &&
             (room.status === 'ACTIVE' || room.status === 'PAUSED') &&
             room.currentLot && (
-              <div className="sticky top-16 z-20 mb-3 flex items-center justify-between rounded-2xl border-2 border-amber-400/60 bg-gradient-to-r from-[#0e162e] via-[#091024] to-[#040817] p-2.5 shadow-2xl backdrop-blur-md lg:hidden">
+              <div className="sticky top-16 z-20 mb-3 flex items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-stadium-900/95 p-2.5 shadow-xl backdrop-blur-md lg:hidden">
                 <div
                   className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
                   onClick={() => setMobileTab('stage')}
@@ -606,8 +671,9 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1 text-[10px] text-amber-400 font-black uppercase tracking-wider">
-                      <span>🔴 LOT #{room.currentLot.lotNumber} LIVE</span>
+                    <div className="flex items-center gap-1.5 text-[10px] text-amber-400 font-black uppercase tracking-wider">
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500" />
+                      <span>LOT #{room.currentLot.lotNumber} LIVE</span>
                       <span>•</span>
                       <span className="font-mono text-white">
                         {formatLakhs(
@@ -615,7 +681,7 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
                         )}
                       </span>
                     </div>
-                    <div className="truncate font-display text-xs font-black uppercase text-white">
+                    <div className="truncate font-display text-sm font-black uppercase text-white">
                       {room.currentLot.player.name}
                     </div>
                   </div>
@@ -624,10 +690,10 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setMobileTab('stage')}
-                  className="btn-sports-paddle shrink-0 flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-display text-xs font-black uppercase tracking-wider text-stadium-950 shadow-lg active:scale-95"
+                  className="btn-sports-paddle shrink-0 flex items-center gap-1.5 rounded-lg px-3.5 py-2 font-display text-xs font-black uppercase tracking-wider text-stadium-950 active:scale-95"
                 >
                   <Gavel className="h-3.5 w-3.5" />
-                  <span>BID NOW ⚡</span>
+                  <span>BID NOW</span>
                 </button>
               </div>
             )}
@@ -642,6 +708,12 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
                 room={room}
                 currentUserId={user.id}
                 onGoToStage={() => setMobileTab('stage')}
+                onClaimTeam={(teamCode) =>
+                  emitWithAckToast('room:claim_team', { roomCode, teamCode })
+                }
+                onRemovePlayer={(teamCode, replaceWithBot) =>
+                  emitWithAckToast('room:remove_player', { roomCode, teamCode, replaceWithBot })
+                }
               />
             </div>
 
@@ -658,27 +730,20 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
                   hammerBanner={hammerBanner}
                   floatingReactions={floatingReactions}
                   onBid={(teamCode, amountLakhs) =>
-                    socket?.emit('auction:bid', { roomCode, teamCode, amountLakhs })
+                    emitWithAckToast('auction:bid', { roomCode, teamCode, amountLakhs })
                   }
-                  onPass={() => socket?.emit('auction:pass', { roomCode })}
-                  onPause={() => socket?.emit('auction:pause', { roomCode })}
-                  onResume={() => socket?.emit('auction:resume', { roomCode })}
-                  onSkip={() => {
-                    socket?.emit(
-                      'auction:skip',
-                      { roomCode },
-                      (res?: { ok: boolean; error?: string }) => {
-                        if (res && !res.ok && res.error) {
-                          showToast(res.error);
-                        }
-                      }
-                    );
-                  }}
+                  onPass={() => emitWithAckToast('auction:pass', { roomCode })}
+                  onPause={() => emitWithAckToast('auction:pause', { roomCode })}
+                  onResume={() => emitWithAckToast('auction:resume', { roomCode })}
+                  onSkip={() => emitWithAckToast('auction:skip', { roomCode })}
                   onToggleAccelerated={(enabled) =>
-                    socket?.emit('auction:accelerated', { roomCode, enabled })
+                    emitWithAckToast('auction:accelerated', { roomCode, enabled })
                   }
-                  onUnsoldRound={() => socket?.emit('auction:unsold_round', { roomCode })}
-                  onFinishAuction={() => socket?.emit('auction:finish', { roomCode })}
+                  onUnsoldRound={() => emitWithAckToast('auction:unsold_round', { roomCode })}
+                  onFinishAuction={() => emitWithAckToast('auction:finish', { roomCode })}
+                  onClaimTeam={(teamCode) =>
+                    emitWithAckToast('room:claim_team', { roomCode, teamCode })
+                  }
                   onOpenLiveRankPreview={() => void fetchLiveAnalysisPreview(true)}
                   onRtmDecision={handleRtmDecision}
                   onRtmRaise={handleRtmRaise}

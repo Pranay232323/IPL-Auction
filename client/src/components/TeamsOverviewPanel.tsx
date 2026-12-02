@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, X, Users, Download, Gavel } from 'lucide-react';
+import { Bot, X, Download, Gavel, WifiOff, UserX, Hand } from 'lucide-react';
 import { apiRequest } from '../api/http';
 import { RoomLotItem, RoomSnapshot, TeamCode } from '../types';
 import { formatLakhs, roleBadgeClasses } from '../utils/format';
@@ -11,17 +11,24 @@ interface TeamsOverviewPanelProps {
   room: RoomSnapshot;
   currentUserId: string;
   onGoToStage?: () => void;
+  onClaimTeam?: (teamCode: TeamCode) => void;
+  onRemovePlayer?: (teamCode: TeamCode, replaceWithBot?: boolean) => void;
 }
 
 export const TeamsOverviewPanel: React.FC<TeamsOverviewPanelProps> = React.memo(({
   room,
   currentUserId,
   onGoToStage,
+  onClaimTeam,
+  onRemovePlayer,
 }) => {
   const [inspectTeam, setInspectTeam] = useState<TeamCode | null>(null);
   const [teamSquad, setTeamSquad] = useState<RoomLotItem[]>([]);
   const [loadingSquad, setLoadingSquad] = useState(false);
   const [showPoster, setShowPoster] = useState(false);
+
+  const isHost = room.hostUserId === currentUserId;
+  const myTeam = room.teams.find((t) => t.userId === currentUserId);
 
   useEffect(() => {
     if (!inspectTeam) return;
@@ -37,81 +44,123 @@ export const TeamsOverviewPanel: React.FC<TeamsOverviewPanelProps> = React.memo(
   const inspectedMeta = room.teams.find((t) => t.teamCode === inspectTeam);
 
   return (
-    <div className="rounded-2xl border border-white/15 bg-gradient-to-b from-[#0a1024] to-[#040817] p-3.5 shadow-xl">
+    <div className="glass-panel-elevated rounded-xl p-3.5">
       <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2.5">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-          <h3 className="text-xs font-black uppercase tracking-wider text-amber-300">
-            10 Franchises Live Telemetry
+          <h3 className="font-display text-sm font-black uppercase tracking-wider text-amber-300">
+            10 Franchises Telemetry
           </h3>
         </div>
-        <span className="text-[10px] font-bold text-slate-400">Click team to inspect</span>
+        <span className="text-[10px] font-bold text-slate-400">Tap to inspect</span>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {room.teams.map((t) => {
           const isMine = t.userId === currentUserId;
           const isLeading = leadingTeam === t.teamCode;
+          const isOfflineHuman = Boolean(t.userId && !t.isBot && !t.isConnected);
+          const canSpectatorClaim = !myTeam && (!t.userId || t.isBot) && onClaimTeam && room.status !== 'COMPLETED';
 
           return (
-            <button
+            <div
               key={t.teamCode}
-              type="button"
-              onClick={() => setInspectTeam(t.teamCode)}
-              className={`w-full rounded-2xl border p-3 text-left transition-all duration-150 ${
+              className={`w-full rounded-xl border p-2.5 transition-all duration-150 ${
                 isLeading
-                  ? 'border-amber-400 bg-amber-500/15 shadow-lg shadow-amber-500/15 ring-1 ring-amber-400/40'
+                  ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/40'
                   : isMine
-                    ? 'border-sky-400/60 bg-stadium-950/90 shadow-md ring-1 ring-sky-400/30'
-                    : 'border-white/10 bg-stadium-950/70 hover:border-white/25 hover:bg-stadium-950/90'
+                    ? 'border-sky-400/60 bg-stadium-950/90 ring-1 ring-sky-400/30'
+                    : isOfflineHuman
+                      ? 'border-rose-500/40 bg-stadium-950/80'
+                      : 'border-white/10 bg-stadium-950/75 hover:border-white/25'
               }`}
             >
-              <div className="flex items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stadium-950/90 border border-white/10 p-1 shadow-sm">
-                    <FranchiseLogo teamCode={t.teamCode} size="sm" />
+              <button
+                type="button"
+                onClick={() => setInspectTeam(t.teamCode)}
+                className="w-full text-left"
+              >
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-stadium-950/90 border border-white/10 p-1">
+                      <FranchiseLogo teamCode={t.teamCode} size="sm" />
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-display font-black text-xs text-white">
+                          {t.teamCode}
+                        </span>
+                        <span className="truncate text-xs font-semibold text-slate-300">
+                          {t.ownerName || 'Unclaimed'}
+                        </span>
+                        {t.isBot && <Bot className="h-3 w-3 shrink-0 text-purple-400" />}
+                        {isOfflineHuman && (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-rose-500/20 px-1 py-0.5 text-[9px] font-black text-rose-300 border border-rose-500/35">
+                            <WifiOff className="h-2.5 w-2.5" /> OFF
+                          </span>
+                        )}
+                        {isMine && (
+                          <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-black text-sky-300 border border-sky-500/30">
+                            YOU
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400 font-mono">
+                        <span>WK:{t.roleBreakdown.WK}</span>
+                        <span>BAT:{t.roleBreakdown.BAT}</span>
+                        <span>AR:{t.roleBreakdown.AR}</span>
+                        <span>BWL:{t.roleBreakdown.BOWL}</span>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-display font-black text-xs text-white">
-                        {t.teamCode}
-                      </span>
-                      <span className="truncate text-xs font-semibold text-slate-300">
-                        {t.ownerName || 'Unclaimed'}
-                      </span>
-                      {t.isBot && <Bot className="h-3 w-3 shrink-0 text-purple-400" />}
-                      {isMine && (
-                        <span className="rounded bg-sky-500/20 px-1.5 py-0.2 text-[9px] font-black text-sky-300 border border-sky-500/30">
-                          YOU
-                        </span>
+                  <div className="text-right shrink-0">
+                    <div className="tabular-nums font-display text-sm font-black text-amber-300">
+                      {formatLakhs(t.purseRemainingLakhs)}
+                    </div>
+                    <div className="tabular-nums text-[10px] font-bold text-slate-400">
+                      {t.squadCount}/25 • OS <span className="text-sky-300">{t.overseasCount}/8</span>
+                    </div>
+                    <div className="mt-0.5 text-[10px] font-bold text-sky-300">
+                      {t.rtmCardsRemaining} RTM
+                      {t.retentionsCount > 0 && (
+                        <span className="ml-1 text-amber-300 font-semibold">• {t.retentionsCount} Ret</span>
                       )}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-400 font-mono">
-                      <span>WK:{t.roleBreakdown.WK}</span>
-                      <span>BAT:{t.roleBreakdown.BAT}</span>
-                      <span>AR:{t.roleBreakdown.AR}</span>
-                      <span>BWL:{t.roleBreakdown.BOWL}</span>
-                    </div>
                   </div>
                 </div>
+              </button>
 
-                <div className="text-right shrink-0">
-                  <div className="tabular-nums font-display text-sm font-black text-amber-300">
-                    {formatLakhs(t.purseRemainingLakhs)}
-                  </div>
-                  <div className="tabular-nums text-[10px] font-bold text-slate-400">
-                    {t.squadCount}/25 • OS <span className="text-sky-300">{t.overseasCount}/8</span>
-                  </div>
-                  <div className="mt-0.5 text-[10px] font-bold text-sky-300">
-                    🃏 {t.rtmCardsRemaining} RTM{t.rtmCardsRemaining === 1 ? '' : 's'}
-                    {t.retentionsCount > 0 && (
-                      <span className="ml-1 text-amber-300 font-semibold">• ⭐ {t.retentionsCount} Ret</span>
-                    )}
-                  </div>
+              {(canSpectatorClaim || (isHost && isOfflineHuman && onRemovePlayer)) && (
+                <div className="mt-2 flex items-center gap-1.5 border-t border-white/10 pt-2">
+                  {canSpectatorClaim && (
+                    <button
+                      type="button"
+                      onClick={() => onClaimTeam!(t.teamCode)}
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-amber-500/20 border border-amber-400/40 py-1 text-[11px] font-extrabold text-amber-300 hover:bg-amber-500/30 transition"
+                    >
+                      <Hand className="h-3 w-3" />
+                      <span>{t.isBot ? `Take Over ${t.teamCode}` : `Claim ${t.teamCode}`}</span>
+                    </button>
+                  )}
+                  {isHost && isOfflineHuman && onRemovePlayer && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`Remove offline manager ${t.ownerName} and assign AI GM (${t.teamCode})?`)) {
+                          onRemovePlayer(t.teamCode, true);
+                        }
+                      }}
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-rose-500/15 border border-rose-500/40 py-1 text-[11px] font-extrabold text-rose-300 hover:bg-rose-500/25 transition"
+                    >
+                      <UserX className="h-3 w-3" />
+                      <span>Replace Offline w/ AI</span>
+                    </button>
+                  )}
                 </div>
-              </div>
-            </button>
+              )}
+            </div>
           );
         })}
       </div>

@@ -13,6 +13,8 @@ function parseIceServers(raw: string | undefined): IceServerConfig[] {
   const fallback: IceServerConfig[] = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' },
   ];
   if (!raw || !raw.trim()) return fallback;
   try {

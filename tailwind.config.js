@@ -5,11 +5,11 @@ export default {
     extend: {
       colors: {
         stadium: {
-          950: '#050814',
-          900: '#0a1024',
-          850: '#0f1733',
-          800: '#152044',
-          700: '#1f2e5c',
+          950: '#060911',
+          900: '#0B1120',
+          850: '#10182C',
+          800: '#162038',
+          700: '#243154',
         },
         gold: {
           400: '#fbbf24',
@@ -19,7 +19,7 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-        display: ['Rajdhani', 'Oswald', 'Inter', 'system-ui', 'sans-serif'],
+        display: ['Barlow Condensed', 'Rajdhani', 'Inter', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
     },

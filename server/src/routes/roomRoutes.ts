@@ -54,6 +54,67 @@ roomRouter.post('/', requireAuth, (req, res) => {
   }
 });
 
+roomRouter.delete('/past/cleanup', requireAuth, (req, res) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    const result = auctionEngine.clearPastRooms({ requesterUserId: req.user.id });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof AuctionEngineError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    res.status(500).json({ error: 'Failed to clear past auction rooms.' });
+  }
+});
+
+roomRouter.delete('/:code', requireAuth, (req, res) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    const result = auctionEngine.deleteRoom({
+      roomCode: req.params.code,
+      requesterUserId: req.user.id,
+    });
+    res.json(result);
+  } catch (err) {
+    if (err instanceof AuctionEngineError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    res.status(500).json({ error: 'Failed to delete room.' });
+  }
+});
+
+roomRouter.post('/:code/teams/:teamCode/remove', requireAuth, (req, res) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    const teamCode = String(req.params.teamCode || '').trim().toUpperCase() as TeamCode;
+    const replaceWithBot = Boolean(req.body?.replaceWithBot);
+    const result = auctionEngine.removePlayerFromTeam({
+      roomCode: req.params.code,
+      hostUserId: req.user.id,
+      teamCode,
+      replaceWithBot,
+    });
+    res.json({ room: result.snapshot });
+  } catch (err) {
+    if (err instanceof AuctionEngineError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    res.status(500).json({ error: 'Failed to remove player from franchise.' });
+  }
+});
+
 roomRouter.get('/:code', (req, res) => {
   try {
     const snapshot = auctionEngine.getRoomSnapshot(req.params.code);

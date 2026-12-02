@@ -225,9 +225,12 @@ export interface PublicRoomSummary {
   id: string;
   code: string;
   name: string;
+  hostUserId?: string;
+  hostName?: string;
   status: RoomStatus;
   timerSeconds: number;
   humanCount: number;
+  connectedHumans?: number;
   botCount: number;
   soldCount: number;
   totalPlayers: number;

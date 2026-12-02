@@ -504,3 +504,208 @@ export const FranchiseJersey: React.FC<{
     </svg>
   );
 };
+
+/**
+ * Unique Per-Franchise Broadcast Banner / Team Flag Backdrop
+ * Renders distinct geometric crests, diagonal pennant stripes, and stadium motifs
+ * tailored specifically to each of the 10 IPL franchises.
+ */
+export const FranchiseBannerBackground: React.FC<{
+  teamCode: TeamCode | string | null | undefined;
+  className?: string;
+}> = ({ teamCode, className = '' }) => {
+  const code = (teamCode || '').toUpperCase() as TeamCode;
+
+  switch (code) {
+    case 'CSK':
+      return (
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id="bg_csk" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#1E293B" />
+              <stop offset="55%" stopColor="#172554" />
+              <stop offset="100%" stopColor="#422006" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#bg_csk)" />
+          {/* Diagonal Chepauk Gold Flag Pennants */}
+          <polygon points="180,0 260,0 160,180 80,180" fill="#FACC15" fillOpacity="0.14" />
+          <polygon points="270,0 320,0 220,180 170,180" fill="#EAB308" fillOpacity="0.20" />
+          <polygon points="0,0 50,0 0,75" fill="#DC2626" fillOpacity="0.22" />
+          {/* Roaring Lion Crown Silhouette Watermark */}
+          <path d="M235 42 L252 64 L270 46 L282 72 L298 58 L292 108 H222 L218 60 Z" fill="#FACC15" fillOpacity="0.12" />
+          <line x1="0" y1="145" x2="320" y2="145" stroke="#FACC15" strokeOpacity="0.15" strokeWidth="1" />
+        </svg>
+      );
+
+    case 'MI':
+      return (
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id="bg_mi" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#082F49" />
+              <stop offset="60%" stopColor="#0C4A6E" />
+              <stop offset="100%" stopColor="#0369A1" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#bg_mi)" />
+          {/* Gold Chakra Sunburst Rays */}
+          <circle cx="255" cy="70" r="68" stroke="#F59E0B" strokeOpacity="0.16" strokeWidth="12" strokeDasharray="12 8" fill="none" />
+          <circle cx="255" cy="70" r="42" stroke="#FBBF24" strokeOpacity="0.18" strokeWidth="2" fill="none" />
+          <polygon points="200,0 320,0 320,45 140,180 95,180" fill="#F59E0B" fillOpacity="0.12" />
+          <path d="M0 140 Q80 120 160 145 T320 135 V180 H0 Z" fill="#0284C7" fillOpacity="0.22" />
+        </svg>
+      );
+
+    case 'RCB':
+      return (
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id="bg_rcb" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#18181B" />
+              <stop offset="55%" stopColor="#450A0A" />
+              <stop offset="100%" stopColor="#7F1D1D" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#bg_rcb)" />
+          {/* Crimson & Gold Royal Sash */}
+          <polygon points="210,0 320,0 320,180 120,180" fill="#DC2626" fillOpacity="0.22" />
+          <polygon points="198,0 212,0 122,180 108,180" fill="#FBBF24" fillOpacity="0.26" />
+          {/* Shield & Crown Watermark */}
+          <path d="M258 32 L288 46 V78 C288 100 258 115 258 115 C258 115 228 100 228 78 V46 Z" stroke="#FBBF24" strokeOpacity="0.18" strokeWidth="3" fill="#FBBF24" fillOpacity="0.06" />
+        </svg>
+      );
+
+    case 'KKR':
+      return (
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id="bg_kkr" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#1E1035" />
+              <stop offset="55%" stopColor="#3B0764" />
+              <stop offset="100%" stopColor="#4C1D95" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#bg_kkr)" />
+          {/* Imperial Purple & Gold V-Chevron Pennant */}
+          <polygon points="160,110 320,20 320,55 160,145 0,55 0,20" fill="#EAB308" fillOpacity="0.15" />
+          <polygon points="160,135 320,45 320,62 160,152 0,62 0,45" fill="#FDE047" fillOpacity="0.12" />
+          <path d="M245 30 L272 45 V75 C272 95 245 108 245 108 C245 108 218 95 218 75 V45 Z" fill="#EAB308" fillOpacity="0.10" />
+        </svg>
+      );
+
+    case 'SRH':
+      return (
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id="bg_srh" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#18181B" />
+              <stop offset="55%" stopColor="#431407" />
+              <stop offset="100%" stopColor="#9A3412" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#bg_srh)" />
+          {/* Rising Sunburst Rays */}
+          <circle cx="260" cy="110" r="56" fill="#F97316" fillOpacity="0.18" />
+          <polygon points="260,110 150,0 195,0" fill="#FBBF24" fillOpacity="0.10" />
+          <polygon points="260,110 230,0 275,0" fill="#F97316" fillOpacity="0.14" />
+          <polygon points="260,110 300,0 320,0 320,45" fill="#FBBF24" fillOpacity="0.12" />
+          <rect x="0" y="156" width="320" height="24" fill="#09090B" fillOpacity="0.45" />
+        </svg>
+      );
+
+    case 'RR':
+      return (
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id="bg_rr" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#1E1B4B" />
+              <stop offset="55%" stopColor="#831843" />
+              <stop offset="100%" stopColor="#BE185D" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#bg_rr)" />
+          {/* Pink City Diamond Lattice & Royal Crown */}
+          <polygon points="210,0 320,0 320,180 130,180" fill="#EC4899" fillOpacity="0.18" />
+          <polygon points="195,0 210,0 130,180 115,180" fill="#2563EB" fillOpacity="0.35" />
+          <path d="M228 82 L240 52 L256 72 L272 48 L288 72 L300 52 L294 88 H234 Z" fill="#FDE047" fillOpacity="0.16" />
+        </svg>
+      );
+
+    case 'DC':
+      return (
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id="bg_dc" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#0F172A" />
+              <stop offset="55%" stopColor="#1E3A8A" />
+              <stop offset="100%" stopColor="#1D4ED8" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#bg_dc)" />
+          {/* Electric Blue & Crimson Speed Stripes */}
+          <polygon points="220,0 265,0 175,180 130,180" fill="#EF4444" fillOpacity="0.22" />
+          <polygon points="275,0 305,0 215,180 185,180" fill="#3B82F6" fillOpacity="0.25" />
+          <circle cx="260" cy="65" r="46" stroke="#EF4444" strokeOpacity="0.22" strokeWidth="3" fill="none" />
+        </svg>
+      );
+
+    case 'PBKS':
+      return (
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id="bg_pbks" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#18181B" />
+              <stop offset="55%" stopColor="#881337" />
+              <stop offset="100%" stopColor="#BE123C" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#bg_pbks)" />
+          {/* Scarlet & Metallic Silver Banner */}
+          <polygon points="200,0 245,0 145,180 100,180" fill="#CBD5E1" fillOpacity="0.14" />
+          <polygon points="255,0 320,0 320,180 165,180" fill="#E11D48" fillOpacity="0.22" />
+          <path d="M256 36 L286 50 V84 C286 105 256 120 256 120 C256 120 226 105 226 84 V50 Z" stroke="#CBD5E1" strokeOpacity="0.20" strokeWidth="2.5" fill="none" />
+        </svg>
+      );
+
+    case 'GT':
+      return (
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id="bg_gt" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#090D16" />
+              <stop offset="55%" stopColor="#0F172A" />
+              <stop offset="100%" stopColor="#1E293B" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#bg_gt)" />
+          {/* Midnight Navy & Lightning Gold Chevron */}
+          <polygon points="270,15 215,92 252,92 232,155 298,74 260,74" fill="#FACC15" fillOpacity="0.16" />
+          <path d="M0 140 C90 110 210 110 320 150 V180 H0 Z" fill="#38BDF8" fillOpacity="0.14" />
+          <line x1="0" y1="36" x2="320" y2="112" stroke="#38BDF8" strokeOpacity="0.16" strokeWidth="2" />
+        </svg>
+      );
+
+    case 'LSG':
+      return (
+        <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
+          <defs>
+            <linearGradient id="bg_lsg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#042F2E" />
+              <stop offset="55%" stopColor="#0E7490" />
+              <stop offset="100%" stopColor="#155E75" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="180" fill="url(#bg_lsg)" />
+          {/* Tri-color Ekana Wing Stripes */}
+          <polygon points="180,0 220,0 130,180 90,180" fill="#F97316" fillOpacity="0.18" />
+          <polygon points="225,0 265,0 175,180 135,180" fill="#FFFFFF" fillOpacity="0.10" />
+          <polygon points="270,0 310,0 220,180 180,180" fill="#10B981" fillOpacity="0.16" />
+          <path d="M250 58 L295 40 L272 78 L302 90 L254 96 Z" fill="#F97316" fillOpacity="0.18" />
+        </svg>
+      );
+
+    default:
+      return null;
+  }
+};

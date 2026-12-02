@@ -9,13 +9,12 @@ interface BroadcastTickerProps {
 }
 
 const BROADCAST_TICKER_ITEMS = [
-  '🔴 STAR SPORTS LIVE BROADCAST • TATA IPL 2026 MEGA AUCTION ARENA',
-  '💰 SQUAD SALARY CAP: ₹120.00 CRORE PER FRANCHISE • MIN 18 / MAX 25 SQUAD LIMIT',
-  '✈️ OVERSEAS ROSTER LIMIT: MAXIMUM 4 OVERSEAS PLAYERS IN PLAYING XI • MAX 8 IN SQUAD',
-  '🃏 RIGHT TO MATCH (RTM): FRANCHISES CAN MATCH THE HIGHEST BID FOR ELIGIBLE STARS',
-  '⚡ ACCELERATED AUCTION PHASE: 7-SECOND RAPID TIMER FOR UNRESERVED PLAYERS',
-  '🎙️ STAR SPORTS EXPERT PUNDIT: "AGGRESSIVE BIDDING EXPECTED FOR HIGH-PACE INDIAN PACERS AND FINISHERS"',
-  '🏆 POST-AUCTION PREDICTOR: HOLISTIC 7-FACTOR AI POTENTIAL & PLAYOFF SIMULATION READY',
+  'STAR SPORTS LIVE • TATA IPL 2026 MEGA AUCTION ARENA',
+  'SALARY CAP: ₹120.00 CRORE PER FRANCHISE • SQUAD LIMIT: 18–25 PLAYERS',
+  'OVERSEAS RULE: MAX 8 IN SQUAD • MAX 4 OVERSEAS IN PLAYING XI',
+  'RIGHT TO MATCH (RTM): FRANCHISES CAN MATCH WINNING BIDS FOR FORMER PLAYERS',
+  'ACCELERATED PHASE: 7-SECOND RAPID TIMER FOR UNRESERVED LOTS',
+  'ANALYTICS ENGINE: OPTIMAL PLAYING XI & TOURNAMENT PLAYOFF SIMULATOR ACTIVE',
 ];
 
 export const BroadcastTicker: React.FC<BroadcastTickerProps> = React.memo(({
@@ -29,14 +28,14 @@ export const BroadcastTicker: React.FC<BroadcastTickerProps> = React.memo(({
 
   if (currentLotPlayer) {
     liveFeed.push(
-      `🏏 NOW ON AUCTION BLOCK: ${currentLotPlayer.name.toUpperCase()} (${currentLotPlayer.role} • ${currentLotPlayer.country.toUpperCase()}) • ${currentLotPlayer.overallRating} OVR`
+      `ON THE BLOCK: ${currentLotPlayer.name.toUpperCase()} (${currentLotPlayer.role} • ${currentLotPlayer.country.toUpperCase()}) • ${currentLotPlayer.overallRating} OVR`
     );
   }
 
   if (room) {
     if (room.counts.sold > 0) {
       liveFeed.push(
-        `📊 TO DATE: ${room.counts.sold} PLAYERS SOLD • ${room.counts.unsold} UNSOLD • ${room.counts.upcoming} LOTS REMAINING`
+        `AUCTION SUMMARY: ${room.counts.sold} SOLD • ${room.counts.unsold} UNSOLD • ${room.counts.upcoming} LOTS REMAINING`
       );
     }
     const topPurse = [...room.teams].sort(
@@ -44,7 +43,7 @@ export const BroadcastTicker: React.FC<BroadcastTickerProps> = React.memo(({
     )[0];
     if (topPurse) {
       liveFeed.push(
-        `💼 HIGHEST REMAINING PURSE: ${topPurse.teamName} (${topPurse.teamCode}) WITH ${formatLakhs(topPurse.purseRemainingLakhs)} AVAILABLE`
+        `TOP REMAINING PURSE: ${topPurse.teamName} (${topPurse.teamCode}) — ${formatLakhs(topPurse.purseRemainingLakhs)}`
       );
     }
   }
