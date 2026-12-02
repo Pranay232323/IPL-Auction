@@ -65,14 +65,15 @@ export const TeamsOverviewPanel: React.FC<TeamsOverviewPanelProps> = React.memo(
           return (
             <div
               key={t.teamCode}
+              style={{ borderLeftWidth: '4px', borderLeftColor: t.primaryColor }}
               className={`w-full rounded-xl border p-2.5 transition-all duration-150 ${
                 isLeading
                   ? 'border-amber-400 bg-amber-500/15 ring-1 ring-amber-400/40'
                   : isMine
-                    ? 'border-sky-400/60 bg-stadium-950/90 ring-1 ring-sky-400/30'
+                    ? 'border-sky-400/60 bg-[#050C1D]/95 ring-1 ring-sky-400/30'
                     : isOfflineHuman
-                      ? 'border-rose-500/40 bg-stadium-950/80'
-                      : 'border-white/10 bg-stadium-950/75 hover:border-white/25'
+                      ? 'border-rose-500/45 bg-[#050C1D]/90'
+                      : 'border-white/10 bg-[#050C1D]/85 hover:border-white/25'
               }`}
             >
               <button

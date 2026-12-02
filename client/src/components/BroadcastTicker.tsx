@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Radio, Sparkles, TrendingUp, Award, Zap } from 'lucide-react';
 import { RoomSnapshot, PlayerDTO } from '../types';
 import { formatLakhs } from '../utils/format';
 
@@ -9,12 +8,12 @@ interface BroadcastTickerProps {
 }
 
 const BROADCAST_TICKER_ITEMS = [
-  'STAR SPORTS LIVE • TATA IPL 2026 MEGA AUCTION ARENA',
-  'SALARY CAP: ₹120.00 CRORE PER FRANCHISE • SQUAD LIMIT: 18–25 PLAYERS',
-  'OVERSEAS RULE: MAX 8 IN SQUAD • MAX 4 OVERSEAS IN PLAYING XI',
-  'RIGHT TO MATCH (RTM): FRANCHISES CAN MATCH WINNING BIDS FOR FORMER PLAYERS',
-  'ACCELERATED PHASE: 7-SECOND RAPID TIMER FOR UNRESERVED LOTS',
-  'ANALYTICS ENGINE: OPTIMAL PLAYING XI & TOURNAMENT PLAYOFF SIMULATOR ACTIVE',
+  'TATA IPL 2026 MEGA AUCTION • OFFICIAL BROADCAST FEED',
+  'FRANCHISE SALARY CAP: ₹120.00 CRORE • SQUAD SIZE: 18 TO 25 PLAYERS',
+  'OVERSEAS QUOTA: MAX 8 IN SQUAD • MAX 4 IN MATCH-DAY PLAYING XI',
+  'RIGHT TO MATCH (RTM): ELIGIBLE FRANCHISES MAY MATCH FINAL WINNING BIDS',
+  'ACCELERATED ROUND: 7-SECOND SHOT CLOCK FOR REMAINING POOL',
+  'POST-AUCTION SIMULATION: 7-FACTOR SQUAD RATING & PLAYOFF PREDICTOR',
 ];
 
 export const BroadcastTicker: React.FC<BroadcastTickerProps> = React.memo(({
@@ -23,7 +22,6 @@ export const BroadcastTicker: React.FC<BroadcastTickerProps> = React.memo(({
 }) => {
   const [tickerIndex, setTickerIndex] = useState(0);
 
-  // Dynamic ticker feed combining live room telemetry + broadcast news
   const liveFeed: string[] = [];
 
   if (currentLotPlayer) {
@@ -35,7 +33,7 @@ export const BroadcastTicker: React.FC<BroadcastTickerProps> = React.memo(({
   if (room) {
     if (room.counts.sold > 0) {
       liveFeed.push(
-        `AUCTION SUMMARY: ${room.counts.sold} SOLD • ${room.counts.unsold} UNSOLD • ${room.counts.upcoming} LOTS REMAINING`
+        `AUCTION PROGRESS: ${room.counts.sold} SOLD • ${room.counts.unsold} UNSOLD • ${room.counts.upcoming} LOTS REMAINING`
       );
     }
     const topPurse = [...room.teams].sort(
@@ -43,7 +41,7 @@ export const BroadcastTicker: React.FC<BroadcastTickerProps> = React.memo(({
     )[0];
     if (topPurse) {
       liveFeed.push(
-        `TOP REMAINING PURSE: ${topPurse.teamName} (${topPurse.teamCode}) — ${formatLakhs(topPurse.purseRemainingLakhs)}`
+        `HIGHEST PURSE: ${topPurse.teamName.toUpperCase()} (${topPurse.teamCode}) — ${formatLakhs(topPurse.purseRemainingLakhs)}`
       );
     }
   }
@@ -60,34 +58,33 @@ export const BroadcastTicker: React.FC<BroadcastTickerProps> = React.memo(({
   const currentItem = allItems[tickerIndex] || allItems[0];
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 flex h-9 items-center overflow-hidden border-t border-amber-400/40 bg-gradient-to-r from-[#030611] via-[#09112a] to-[#030611] px-3 shadow-[0_-8px_25px_rgba(0,0,0,0.8)] backdrop-blur-md">
-      {/* Left Star Sports TV Badge */}
-      <div className="flex shrink-0 items-center gap-2 border-r border-amber-400/30 pr-3 sm:pr-4">
-        <span className="flex h-2 w-2 rounded-full bg-red-500 animate-ping" />
-        <span className="font-display text-xs font-black uppercase tracking-wider text-amber-400 sm:text-sm drop-shadow-[0_0_8px_rgba(245,158,11,0.5)]">
-          STAR SPORTS <span className="text-white">LIVE</span>
-        </span>
-        <span className="hidden rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-black uppercase text-amber-300 border border-amber-500/40 md:inline-block">
-          IPL 2026
+    <div className="fixed inset-x-0 bottom-0 z-50 flex h-9 items-center overflow-hidden border-t border-amber-400/50 bg-[#050C1D]/95 shadow-[0_-8px_24px_rgba(0,0,0,0.85)] backdrop-blur-md">
+      {/* Left Crimson/Cobalt Broadcast Bug */}
+      <div className="flex h-full shrink-0 items-center gap-2 bg-gradient-to-r from-rose-700 to-rose-600 px-3 sm:px-4">
+        <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+        <span className="font-display text-xs sm:text-sm font-black uppercase tracking-wider text-white">
+          IPL LIVE
         </span>
       </div>
 
-      {/* Center Animated Ticker Strap */}
+      {/* Gold Divider */}
+      <div className="h-full w-1 shrink-0 bg-amber-400" />
+
+      {/* Center Broadcast Chyron */}
       <div className="flex flex-1 items-center overflow-hidden px-3 sm:px-4">
         <div
           key={tickerIndex}
-          className="truncate font-display text-xs font-bold uppercase tracking-wider text-slate-200 transition-all duration-300 animate-fadeIn"
+          className="truncate font-display text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-100"
         >
           {currentItem}
         </div>
       </div>
 
-      {/* Right Telemetry Badge */}
-      <div className="hidden shrink-0 items-center gap-2 border-l border-white/10 pl-3 sm:flex">
-        <span className="font-mono text-[10px] font-bold text-slate-400 uppercase">
-          BROADCAST HD 1080P
+      {/* Right Studio Telemetry */}
+      <div className="hidden h-full shrink-0 items-center gap-2 border-l border-white/10 bg-[#0A1736] px-3 sm:flex">
+        <span className="font-mono text-[10px] font-bold tracking-widest text-amber-300 uppercase">
+          AUCTION HALL • HD
         </span>
-        <span className="flex h-2 w-2 rounded-full bg-emerald-400" />
       </div>
     </div>
   );

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { RoomAnalysisReport, TeamAnalysisRank } from '../types';
 import { formatLakhs, roleBadgeClasses } from '../utils/format';
-import { FranchiseLogo } from '../utils/franchiseAssets';
+import { FranchiseBannerBackground, FranchiseLogo } from '../utils/franchiseAssets';
 import { PlayerHeadshot } from '../utils/playerPhotos';
 import { SquadPosterModal } from './SquadPosterModal';
 import { TournamentSimulatorModal } from './TournamentSimulatorModal';
@@ -130,14 +130,19 @@ export const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({
 
       {/* Predicted Champion Hero Banner - Broadcast Studio Presentation */}
       {champ && (
-        <div className="relative overflow-hidden rounded-3xl border border-amber-400/50 bg-gradient-to-br from-amber-500/15 via-[#080d1e] to-[#040711] p-6 shadow-2xl sm:p-8">
-          {/* Top Championship Glowing Ribbon */}
+        <div className="glass-panel-elevated relative overflow-hidden rounded-2xl p-6 shadow-2xl sm:p-8">
+          <FranchiseBannerBackground
+            teamCode={champ.teamCode}
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#050B18]/92 via-[#050B18]/80 to-[#050B18]/90" />
+          {/* Top Championship Ribbon */}
           <div
-            className="absolute inset-x-0 top-0 h-1.5 shadow-lg"
+            className="absolute inset-x-0 top-0 z-10 h-1.5 shadow-lg"
             style={{ backgroundColor: champ.primaryColor || '#F59E0B' }}
           />
 
-          <div className="grid items-center gap-6 lg:grid-cols-12">
+          <div className="relative z-10 grid items-center gap-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-8">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-gradient-to-r from-amber-500/30 to-amber-500/10 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-amber-300 shadow-sm">
@@ -225,10 +230,10 @@ export const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setTournamentOpen(true)}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 py-3 text-xs font-black uppercase tracking-wider text-stadium-950 shadow-lg shadow-amber-500/25 transition hover:brightness-110 active:scale-[0.99]"
+                  className="btn-sports-paddle flex w-full items-center justify-center gap-2 rounded-xl py-3 font-display text-sm font-black uppercase tracking-wider text-stadium-950"
                 >
                   <Swords className="h-4 w-4" />
-                  <span>Simulate Season & Playoffs 🏆</span>
+                  <span>Simulate Season & Playoffs</span>
                 </button>
                 <p className="text-[10px] font-semibold text-slate-400">
                   Full 14-Match League Stage + Qualifier 1 + Eliminator + Grand Final

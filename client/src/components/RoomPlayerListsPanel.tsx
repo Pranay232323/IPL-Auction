@@ -79,7 +79,7 @@ export const RoomPlayerListsPanel: React.FC<RoomPlayerListsPanelProps> = ({
   }, [lots, statusTab, roleFilter, capFilter, nationFilter, search]);
 
   return (
-    <div className="rounded-2xl border border-white/15 bg-stadium-900/95 p-4 shadow-xl">
+    <div className="glass-panel-elevated rounded-xl p-4">
       {/* Status Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
         <div className="flex flex-wrap gap-1.5">
@@ -188,7 +188,7 @@ export const RoomPlayerListsPanel: React.FC<RoomPlayerListsPanelProps> = ({
                 : 'bg-stadium-950 text-slate-400 hover:text-white'
             }`}
           >
-            {n === 'ALL' ? 'All Nations' : n === 'INDIAN' ? '🇮🇳 Indian' : '✈️ Overseas'}
+            {n === 'ALL' ? 'All Nations' : n === 'INDIAN' ? 'Indian' : 'Overseas'}
           </button>
         ))}
       </div>
@@ -245,14 +245,14 @@ export const RoomPlayerListsPanel: React.FC<RoomPlayerListsPanelProps> = ({
                           {item.player.name}
                         </span>
                         {item.player.isOverseas && (
-                          <span className="text-[10px]" title="Overseas">
-                            ✈️
+                          <span className="rounded bg-sky-500/20 px-1 py-0.5 text-[9px] font-black text-sky-300" title="Overseas">
+                            OS
                           </span>
                         )}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
                         <span
-                          className={`rounded border px-1 py-0.2 font-bold ${roleBadgeClasses(
+                          className={`rounded border px-1 py-0.5 font-bold ${roleBadgeClasses(
                             item.player.role
                           )}`}
                         >
@@ -270,13 +270,13 @@ export const RoomPlayerListsPanel: React.FC<RoomPlayerListsPanelProps> = ({
                       <div>
                         <div className="flex items-center justify-end gap-1.5">
                           {item.isRetention && (
-                            <span className="rounded bg-amber-500/25 px-1 py-0.2 text-[9px] font-black text-amber-300" title="Retained Player">
-                              ⭐ RET
+                            <span className="rounded bg-amber-500/25 px-1.5 py-0.5 text-[9px] font-black text-amber-300" title="Retained Player">
+                              RET
                             </span>
                           )}
                           {item.isRtmBuy && (
-                            <span className="rounded bg-sky-500/25 px-1 py-0.2 text-[9px] font-black text-sky-300" title="Bought via RTM Card">
-                              🏏 RTM
+                            <span className="rounded bg-sky-500/25 px-1.5 py-0.5 text-[9px] font-black text-sky-300" title="Bought via RTM Card">
+                              RTM
                             </span>
                           )}
                           <div className="flex items-center gap-1 rounded bg-stadium-900 border border-white/10 px-1.5 py-0.5">

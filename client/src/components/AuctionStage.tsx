@@ -36,7 +36,11 @@ import {
 } from '../utils/sound';
 import { fireTeamConfetti } from '../utils/confetti';
 import { getWishlist, toggleWishlist, WishlistItem } from '../utils/wishlist';
-import { FranchiseBannerBackground, FranchiseLogo } from '../utils/franchiseAssets';
+import {
+  FRANCHISE_CARD_THEMES,
+  FranchiseBannerBackground,
+  FranchiseLogo,
+} from '../utils/franchiseAssets';
 import { PlayerHeadshot } from '../utils/playerPhotos';
 import { WarRoomPanel } from './WarRoomPanel';
 import { RTMChallengeModal } from './RTMChallengeModal';
@@ -343,6 +347,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
   }, [canBid, myTeam, onBid]);
 
   const leadingMeta = getFranchiseMeta(lot?.currentBidderTeam);
+  const myTheme = myTeam ? FRANCHISE_CARD_THEMES[myTeam.teamCode] : null;
 
   return (
     <div className="relative space-y-3.5">
@@ -362,22 +367,22 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
         ))}
       </div>
 
-      {/* Top Status & Host Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/10 bg-stadium-900/95 px-3.5 py-2.5 shadow-md">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1 font-display text-sm font-black uppercase tracking-wider text-amber-300">
-            <Gavel className="h-4 w-4" />
-            <span>{lot ? `${lot.setLabel} • Lot #${lot.lotNumber}/${lot.totalLots}` : 'Auction Arena'}</span>
+      {/* Top Broadcast Set Chyron & Host Controls */}
+      <div className="broadcast-chyron flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <div className="inline-flex items-center gap-1.5 rounded bg-amber-400 px-2.5 py-1 font-display text-sm font-black uppercase tracking-wider text-stadium-950">
+            <Gavel className="h-3.5 w-3.5" />
+            <span>{lot ? `${lot.setLabel} • LOT #${lot.lotNumber}/${lot.totalLots}` : 'AUCTION STAGE'}</span>
           </div>
           {room.acceleratedMode && (
-            <span className="inline-flex items-center gap-1 rounded-xl bg-purple-500/25 px-2.5 py-1 text-xs font-black uppercase text-purple-300 border border-purple-500/40 animate-pulse">
-              <Zap className="h-3.5 w-3.5" /> Fast 7s Mode
+            <span className="inline-flex items-center gap-1 rounded bg-rose-600/25 px-2 py-1 text-[11px] font-black uppercase text-rose-200 border border-rose-500/45">
+              <Zap className="h-3.5 w-3.5" /> 7s Accelerated
             </span>
           )}
-          <span className="text-slate-400 hidden sm:inline">
-            Sold: <strong className="text-emerald-400 font-mono font-bold">{room.counts.sold}</strong> • Unsold:{' '}
-            <strong className="text-rose-400 font-mono font-bold">{room.counts.unsold}</strong> • Left:{' '}
-            <strong className="text-white font-mono font-bold">{room.counts.upcoming}</strong>
+          <span className="text-slate-300 hidden sm:inline font-mono text-[11px]">
+            SOLD <strong className="text-emerald-400">{room.counts.sold}</strong> • UNSOLD{' '}
+            <strong className="text-rose-400">{room.counts.unsold}</strong> • LEFT{' '}
+            <strong className="text-white">{room.counts.upcoming}</strong>
           </span>
         </div>
 
@@ -651,29 +656,40 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                 />
 
                 {/* Score Bug - Current Highest Live Bid */}
-                <div className="mt-3 rounded-xl border border-amber-400/30 bg-stadium-950/85 p-3 text-center shadow-inner">
-                  <div className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-                    {lot.currentBidLakhs ? 'Current Highest Live Bid' : 'Opening Base Price'}
-                  </div>
-                  <div className="tabular-nums font-display mt-0.5 text-3xl font-black text-amber-300 drop-shadow-[0_2px_12px_rgba(245,158,11,0.4)]">
-                    {formatLakhs(lot.currentBidLakhs ?? lot.basePriceLakhs)}
-                  </div>
+                <div className="relative mt-3 overflow-hidden rounded-xl border border-amber-400/35 bg-[#040917] p-3 text-center">
+                  {leadingMeta && (
+                    <>
+                      <FranchiseBannerBackground
+                        teamCode={leadingMeta.code}
+                        className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040917]/90 via-[#040917]/60 to-[#040917]/50" />
+                    </>
+                  )}
+                  <div className="relative z-10">
+                    <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                      {lot.currentBidLakhs ? 'Current Highest Bid' : 'Opening Base Price'}
+                    </div>
+                    <div className="tabular-nums font-display mt-0.5 text-4xl font-black text-white drop-shadow">
+                      {formatLakhs(lot.currentBidLakhs ?? lot.basePriceLakhs)}
+                    </div>
 
-                  {leadingMeta ? (
-                    <div className="mt-2 inline-flex items-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-1 shadow-md">
-                      <FranchiseLogo teamCode={leadingMeta.code} size="xs" />
-                      <div className="text-left min-w-0">
-                        <div className="text-[9px] font-black uppercase text-amber-300">Leading Bidder</div>
-                        <div className="font-display text-xs font-black uppercase text-white truncate max-w-[200px]">
-                          {leadingMeta.name} ({leadingMeta.code})
+                    {leadingMeta ? (
+                      <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-white/20 bg-black/55 px-3 py-1 backdrop-blur-sm">
+                        <FranchiseLogo teamCode={leadingMeta.code} size="xs" />
+                        <div className="text-left min-w-0">
+                          <div className="text-[9px] font-bold uppercase text-amber-300">Holding Bid</div>
+                          <div className="font-display text-xs font-black uppercase text-white truncate max-w-[200px]">
+                            {leadingMeta.name} ({leadingMeta.code})
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="mt-1 text-[11px] font-bold text-slate-400">
-                      No bids yet — Raise paddle to open at Base Price!
-                    </div>
-                  )}
+                    ) : (
+                      <div className="mt-1 text-[11px] font-bold text-slate-400">
+                        Raise paddle to open at Base Price
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* User Purse & Squad Status */}
@@ -717,23 +733,33 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                   </div>
                 )}
 
-                {/* BIG TOUCH TARGET PADDLE BUTTON */}
+                {/* FRANCHISE BRANDED TOUCH TARGET PADDLE BUTTON */}
                 <button
                   type="button"
                   disabled={!canBid || !myTeam}
                   onClick={() => myTeam && onBid(myTeam.teamCode)}
-                  className={`mt-2.5 btn-sports-paddle flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl py-3.5 font-display text-lg font-black uppercase tracking-wider transition ${canBid
-                      ? 'text-stadium-950 shadow-xl cursor-pointer active:scale-98'
-                      : 'cursor-not-allowed opacity-50 border border-white/10 bg-white/5 text-slate-400'
+                  style={
+                    canBid && myTheme
+                      ? { background: myTheme.buttonGradient, color: myTheme.buttonText }
+                      : undefined
+                  }
+                  className={`mt-2.5 flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-xl py-3.5 font-display text-lg font-black uppercase tracking-wider transition ${canBid
+                      ? 'shadow-xl cursor-pointer active:scale-95 border border-white/25'
+                      : 'cursor-not-allowed opacity-55 border border-white/10 bg-white/5 text-slate-400'
                     }`}
                 >
-                  <Hand className="h-5 w-5" />
-                  {canBid ? (
-                    <span className="tabular-nums">
-                      RAISE PADDLE • BID {formatLakhs(nextMin)}
-                    </span>
+                  {canBid && myTeam ? (
+                    <>
+                      <FranchiseLogo teamCode={myTeam.teamCode} size="xs" />
+                      <span className="tabular-nums">
+                        RAISE {myTeam.teamCode} PADDLE • {formatLakhs(nextMin)}
+                      </span>
+                    </>
                   ) : (
-                    <span className="text-xs">{blockReason || 'Bidding Unavailable'}</span>
+                    <>
+                      <Hand className="h-5 w-5" />
+                      <span className="text-xs">{blockReason || 'Bidding Unavailable'}</span>
+                    </>
                   )}
                 </button>
 
@@ -973,37 +999,37 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                   </div>
                 )}
 
-                {/* Career IPL / T20 Numbers */}
-                <div className="grid grid-cols-4 gap-2.5">
-                  <div className="sports-card p-3 text-center">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Matches</div>
-                    <div className="mt-1 font-display text-xl font-black text-white tabular-nums">
+                {/* Career IPL / T20 Broadcast Telemetry Bar */}
+                <div className="grid grid-cols-4 divide-x divide-white/10 overflow-hidden rounded-xl border border-white/15 bg-[#040917]">
+                  <div className="p-3 text-center">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Matches</div>
+                    <div className="mt-1 font-display text-2xl font-black text-white tabular-nums">
                       {p.iplMatches}
                     </div>
                   </div>
-                  <div className="sports-card p-3 text-center">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Runs / SR</div>
-                    <div className="mt-1 font-display text-lg font-black text-sky-300 tabular-nums">
+                  <div className="p-3 text-center">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Runs / SR</div>
+                    <div className="mt-1 font-display text-xl font-black text-sky-300 tabular-nums">
                       {p.iplRuns}{' '}
                       <span className="text-xs text-slate-400">({p.iplStrikeRate})</span>
                     </div>
                   </div>
-                  <div className="sports-card p-3 text-center">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Wickets</div>
-                    <div className="mt-1 font-display text-xl font-black text-purple-300 tabular-nums">
+                  <div className="p-3 text-center">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Wickets</div>
+                    <div className="mt-1 font-display text-2xl font-black text-purple-300 tabular-nums">
                       {p.iplWickets}
                     </div>
                   </div>
-                  <div className="sports-card p-3 text-center">
-                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">Economy</div>
-                    <div className="mt-1 font-display text-xl font-black text-emerald-300 tabular-nums">
+                  <div className="p-3 text-center">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Economy</div>
+                    <div className="mt-1 font-display text-2xl font-black text-emerald-300 tabular-nums">
                       {p.iplEconomy > 0 ? p.iplEconomy : '—'}
                     </div>
                   </div>
                 </div>
 
                 {/* 5 Tactical Skill Bars */}
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-white/10 bg-stadium-950/60 p-3 sm:grid-cols-5">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-white/15 bg-[#040917]/90 p-3 sm:grid-cols-5">
                   {[
                     { label: 'BAT', val: p.battingRating, color: 'bg-sky-400' },
                     { label: 'BOWL', val: p.bowlingRating, color: 'bg-purple-400' },
@@ -1028,7 +1054,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
               </div>
 
               {/* Right 5 Cols: Live Television Score Bug & Interactive Paddle Console */}
-              <div className="flex flex-col justify-between rounded-2xl border border-amber-500/30 bg-stadium-950/95 p-4 xl:p-5 lg:col-span-5 shadow-xl">
+              <div className="flex flex-col justify-between rounded-2xl border border-white/15 bg-[#050C1D] p-4 xl:p-5 lg:col-span-5 shadow-xl">
                 <div>
                   {/* TV Broadcast Countdown Clock Bug */}
                   <BiddingClockBug
@@ -1043,27 +1069,27 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                   />
 
                   {/* Television Score Bug - Current Highest Bid Box */}
-                  <div className="relative mt-3.5 overflow-hidden rounded-xl border border-amber-400/25 bg-stadium-900/90 p-4 text-center shadow-inner">
+                  <div className="relative mt-3.5 overflow-hidden rounded-xl border border-amber-400/35 bg-[#07112A] p-4 text-center shadow-inner">
                     {leadingMeta && (
                       <>
                         <FranchiseBannerBackground
                           teamCode={leadingMeta.code}
-                          className="pointer-events-none absolute inset-0 h-full w-full opacity-35"
+                          className="pointer-events-none absolute inset-0 h-full w-full opacity-60"
                         />
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060911]/90 via-[#060911]/65 to-[#060911]/70" />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#040917]/90 via-[#040917]/55 to-[#040917]/45" />
                       </>
                     )}
                     <div className="relative z-10">
-                      <div className="text-[11px] font-black uppercase tracking-widest text-amber-400">
+                      <div className="text-[11px] font-black uppercase tracking-widest text-amber-300">
                         {lot.currentBidLakhs ? 'Current Highest Live Bid' : 'Opening Base Price'}
                       </div>
-                      <div className="tabular-nums font-display mt-1 text-4xl font-black text-amber-300 sm:text-5xl">
+                      <div className="tabular-nums font-display mt-1 text-4xl font-black text-white sm:text-5xl drop-shadow">
                         {formatLakhs(lot.currentBidLakhs ?? lot.basePriceLakhs)}
                       </div>
 
                       {leadingMeta ? (
-                        <div className="mt-3 inline-flex items-center gap-3 rounded-xl border border-amber-400/50 bg-stadium-950/85 px-3.5 py-2 shadow-lg">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-stadium-950 border border-white/15 p-1">
+                        <div className="mt-3 inline-flex items-center gap-3 rounded-xl border border-white/25 bg-black/55 px-3.5 py-2 shadow-lg backdrop-blur-sm">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-black/40 border border-white/15 p-1">
                             <FranchiseLogo teamCode={leadingMeta.code} size="sm" />
                           </div>
                           <div className="text-left min-w-0">
@@ -1130,18 +1156,28 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                     type="button"
                     disabled={!canBid || !myTeam}
                     onClick={() => myTeam && onBid(myTeam.teamCode)}
-                    className={`btn-sports-paddle flex w-full items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 font-display text-lg font-black uppercase tracking-wider transition ${canBid
-                        ? 'text-stadium-950 shadow-xl cursor-pointer'
-                        : 'cursor-not-allowed opacity-50 border border-white/10 bg-white/5 text-slate-400 shadow-none'
+                    style={
+                      canBid && myTheme
+                        ? { background: myTheme.buttonGradient, color: myTheme.buttonText }
+                        : undefined
+                    }
+                    className={`flex w-full items-center justify-center gap-2.5 rounded-xl px-5 py-3.5 font-display text-lg font-black uppercase tracking-wider transition ${canBid
+                        ? 'shadow-xl cursor-pointer border border-white/25 hover:brightness-110 active:scale-95'
+                        : 'cursor-not-allowed opacity-55 border border-white/10 bg-white/5 text-slate-400 shadow-none'
                       }`}
                   >
-                    <Hand className="h-6 w-6" />
-                    {canBid ? (
-                      <span className="tabular-nums">
-                        RAISE PADDLE • BID {formatLakhs(nextMin)}
-                      </span>
+                    {canBid && myTeam ? (
+                      <>
+                        <FranchiseLogo teamCode={myTeam.teamCode} size="xs" />
+                        <span className="tabular-nums">
+                          RAISE {myTeam.teamCode} PADDLE • {formatLakhs(nextMin)}
+                        </span>
+                      </>
                     ) : (
-                      <span className="text-sm">{blockReason || 'Bidding Unavailable'}</span>
+                      <>
+                        <Hand className="h-5 w-5" />
+                        <span className="text-sm">{blockReason || 'Bidding Unavailable'}</span>
+                      </>
                     )}
                   </button>
 
