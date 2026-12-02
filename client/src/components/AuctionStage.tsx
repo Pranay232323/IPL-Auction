@@ -35,6 +35,7 @@ import {
   cancelAuctioneerSpeech,
 } from '../utils/sound';
 import { fireTeamConfetti } from '../utils/confetti';
+import { hapticHammer, hapticTap, hapticUrgent } from '../utils/haptics';
 import { getWishlist, toggleWishlist, WishlistItem } from '../utils/wishlist';
 import {
   FRANCHISE_CARD_THEMES,
@@ -71,6 +72,7 @@ interface AuctionStageProps {
   onOpenLiveRankPreview: () => void;
   onRtmDecision?: (decision: 'MATCH' | 'DECLINE') => void;
   onRtmRaise?: (action: 'RAISE' | 'PASS', amountLakhs?: number) => void;
+  onMobilePaddleVisibilityChange?: (visible: boolean) => void;
 }
 
 /**
@@ -122,6 +124,7 @@ const BiddingClockBug: React.FC<BiddingClockBugProps> = React.memo(({
       if (wholeSec >= 1 && wholeSec <= 3 && lastUrgentSecRef.current !== wholeSec) {
         lastUrgentSecRef.current = wholeSec;
         playTimerUrgentTick();
+        hapticUrgent();
       }
       if (wholeSec > 3) {
         lastUrgentSecRef.current = null;
@@ -225,6 +228,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
   onOpenLiveRankPreview,
   onRtmDecision,
   onRtmRaise,
+  onMobilePaddleVisibilityChange,
 }) => {
   const [speechEnabled, setSpeechEnabled] = useState<boolean>(() => isAuctioneerVoiceEnabled());
   const [warRoomOpen, setWarRoomOpen] = useState(false);
@@ -233,6 +237,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
   const [wishlistMap, setWishlistMap] = useState<Map<number, WishlistItem>>(() =>
     getWishlist(room.code)
   );
+  const mobilePaddleRef = useRef<HTMLDivElement | null>(null);
 
   const lastAnnouncedLotRef = useRef<string | null>(null);
   const lastAnnouncedBidRef = useRef<{ lotId: string; bidLakhs: number; team: string } | null>(null);
@@ -289,6 +294,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
     if (hammerBanner.type === 'SOLD') {
       const winner = getFranchiseMeta(hammerBanner.teamCode);
       fireTeamConfetti(winner?.primaryColor, winner?.secondaryColor);
+      hapticHammer();
       if (speechEnabled) {
         speakAuctioneer(
           `SOLD to ${winner?.name || hammerBanner.teamCode} for ${formatLakhsForSpeech(hammerBanner.priceLakhs)}!`,
@@ -346,6 +352,29 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [canBid, myTeam, onBid]);
 
+  useEffect(() => {
+    const el = mobilePaddleRef.current;
+    if (!el || !onMobilePaddleVisibilityChange) return;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      onMobilePaddleVisibilityChange(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          onMobilePaddleVisibilityChange(entry.isIntersecting);
+        }
+      },
+      { threshold: 0.2 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [onMobilePaddleVisibilityChange, lot?.lotId]);
+
   const leadingMeta = getFranchiseMeta(lot?.currentBidderTeam);
   const myTheme = myTeam ? FRANCHISE_CARD_THEMES[myTeam.teamCode] : null;
 
@@ -368,15 +397,15 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
       </div>
 
       {/* Top Broadcast Set Chyron & Host Controls */}
-      <div className="broadcast-chyron flex flex-wrap items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5">
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <div className="inline-flex items-center gap-1.5 rounded bg-amber-400 px-2.5 py-1 font-display text-sm font-black uppercase tracking-wider text-stadium-950">
-            <Gavel className="h-3.5 w-3.5" />
+      <div className="broadcast-chyron flex flex-wrap items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 lg:gap-2.5 lg:px-3.5 lg:py-2.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="inline-flex items-center gap-1.5 rounded bg-amber-400 px-2 py-0.5 font-display text-xs font-black uppercase tracking-wider text-stadium-950 lg:px-2.5 lg:py-1 lg:text-sm">
+            <Gavel className="h-3 w-3 lg:h-3.5 lg:w-3.5" />
             <span>{lot ? `${lot.setLabel} • LOT #${lot.lotNumber}/${lot.totalLots}` : 'AUCTION STAGE'}</span>
           </div>
           {room.acceleratedMode && (
-            <span className="inline-flex items-center gap-1 rounded bg-rose-600/25 px-2 py-1 text-[11px] font-black uppercase text-rose-200 border border-rose-500/45">
-              <Zap className="h-3.5 w-3.5" /> 7s Accelerated
+            <span className="inline-flex items-center gap-1 rounded bg-rose-600/25 px-1.5 py-0.5 text-[10px] font-black uppercase text-rose-200 border border-rose-500/45 lg:px-2 lg:py-1 lg:text-[11px]">
+              <Zap className="h-3 w-3 lg:h-3.5 lg:w-3.5" /> 7s Accelerated
             </span>
           )}
           <span className="text-slate-300 hidden sm:inline font-mono text-[11px]">
@@ -386,7 +415,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-1 lg:gap-2">
           {/* AI Auctioneer Spoken Voice Mute / Unmute Button */}
           <button
             type="button"
@@ -540,7 +569,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
       </div>
 
       {/* Main Broadcast Stage Container */}
-      <div className="glass-panel-elevated relative overflow-hidden rounded-2xl p-3.5 sm:p-5">
+      <div className="glass-panel-elevated relative overflow-hidden rounded-2xl p-2.5 lg:p-5">
         {/* SOLD / UNSOLD Celebration Stamp Overlay */}
         {hammerBanner && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-stadium-950/92 p-6 text-center backdrop-blur-md">
@@ -586,21 +615,21 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
         {p && lot ? (
           <>
             {/* =========================================================================
-                A. MOBILE VIEW (< lg): FRONT & CENTER BIDDING ARENA (ZERO SCROLLING NEEDED)
+                A. MOBILE VIEW (< lg): FRONT & CENTER BIDDING ARENA (ABOVE THE FOLD)
                 ========================================================================= */}
-            <div className="lg:hidden space-y-3">
+            <div className="lg:hidden space-y-2">
               {/* 1. Mobile Player Broadcast Banner */}
-              <div className="rounded-2xl border border-white/10 bg-stadium-950/90 p-3 shadow-lg">
-                <div className="flex items-center gap-3">
+              <div className="rounded-xl border border-white/10 bg-stadium-950/90 p-2.5 shadow-lg">
+                <div className="flex items-center gap-2.5">
                   <PlayerHeadshot
                     player={p}
                     teamCode={p.previousTeam || lot.currentBidderTeam}
-                    size="md"
+                    size="sm"
                     showBadge
                     className="border-2 border-amber-400/40 shadow-md shrink-0"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                    <div className="flex flex-wrap items-center gap-1 text-[9px]">
                       {p.marquee && (
                         <span className="rounded bg-amber-500/25 px-1.5 py-0.5 font-black text-amber-300 border border-amber-400/40">
                           MARQUEE
@@ -619,10 +648,10 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                       )}
                     </div>
 
-                    <h2 className="mt-0.5 truncate font-display text-xl font-black uppercase tracking-wide text-white">
+                    <h2 className="mt-0.5 truncate font-display text-lg font-black uppercase tracking-wide text-white">
                       {p.name}
                     </h2>
-                    <div className="text-[11px] text-slate-400 font-medium truncate">
+                    <div className="text-[10px] text-slate-400 font-medium truncate">
                       {p.country} • {p.battingStyle} {p.bowlingStyle !== 'None' ? `• ${p.bowlingStyle}` : ''}
                     </div>
                   </div>
@@ -630,11 +659,11 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                   <button
                     type="button"
                     onClick={() => toggleWishlist(room.code, p.id)}
-                    className="rounded-xl p-2 bg-white/5 text-slate-400 shrink-0"
+                    className="rounded-lg p-1.5 bg-white/5 text-slate-400 shrink-0"
                     title={wishlistMap.has(p.id) ? 'Remove Wishlist' : 'Star Wishlist'}
                   >
                     <Star
-                      className={`h-5 w-5 ${wishlistMap.has(p.id) ? 'fill-amber-400 text-amber-400' : ''
+                      className={`h-4 w-4 ${wishlistMap.has(p.id) ? 'fill-amber-400 text-amber-400' : ''
                         }`}
                     />
                   </button>
@@ -642,7 +671,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
               </div>
 
               {/* 2. Interactive Bidding Console & Score Bug (FRONT & CENTER ON PHONE) */}
-              <div className="rounded-2xl border-2 border-amber-500/40 bg-gradient-to-b from-[#0e162e] via-[#091024] to-[#040817] p-3.5 shadow-2xl">
+              <div className="rounded-xl border-2 border-amber-500/40 bg-gradient-to-b from-[#0e162e] via-[#091024] to-[#040817] p-2.5 shadow-2xl">
                 {/* TV Countdown Clock Bug */}
                 <BiddingClockBug
                   timerEndsAt={room.timerEndsAt}
@@ -656,7 +685,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                 />
 
                 {/* Score Bug - Current Highest Live Bid */}
-                <div className="relative mt-3 overflow-hidden rounded-xl border border-amber-400/35 bg-[#040917] p-3 text-center">
+                <div className="relative mt-2 overflow-hidden rounded-xl border border-amber-400/35 bg-[#040917] p-2.5 text-center">
                   {leadingMeta && (
                     <>
                       <FranchiseBannerBackground
@@ -670,16 +699,16 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                     <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
                       {lot.currentBidLakhs ? 'Current Highest Bid' : 'Opening Base Price'}
                     </div>
-                    <div className="tabular-nums font-display mt-0.5 text-4xl font-black text-white drop-shadow">
+                    <div className="tabular-nums font-display mt-0.5 text-3xl sm:text-4xl font-black text-white drop-shadow">
                       {formatLakhs(lot.currentBidLakhs ?? lot.basePriceLakhs)}
                     </div>
 
                     {leadingMeta ? (
-                      <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-white/20 bg-black/55 px-3 py-1 backdrop-blur-sm">
+                      <div className="mt-1.5 inline-flex items-center gap-2 rounded-lg border border-white/20 bg-black/55 px-2.5 py-1 backdrop-blur-sm">
                         <FranchiseLogo teamCode={leadingMeta.code} size="xs" />
                         <div className="text-left min-w-0">
                           <div className="text-[9px] font-bold uppercase text-amber-300">Holding Bid</div>
-                          <div className="font-display text-xs font-black uppercase text-white truncate max-w-[200px]">
+                          <div className="font-display text-xs font-black uppercase text-white truncate max-w-[190px]">
                             {leadingMeta.name} ({leadingMeta.code})
                           </div>
                         </div>
@@ -694,7 +723,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
 
                 {/* User Purse & Squad Status */}
                 {myTeam && (
-                  <div className="mt-2.5 flex items-center justify-between rounded-lg border border-white/10 bg-stadium-900/80 px-3 py-1.5 text-xs">
+                  <div className="mt-2 flex items-center justify-between rounded-lg border border-white/10 bg-stadium-900/80 px-2.5 py-1 text-xs">
                     <div className="flex items-center gap-1.5">
                       <span
                         className="rounded px-1.5 py-0.5 text-[10px] font-black text-stadium-950"
@@ -714,7 +743,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                 )}
 
                 {!myTeam && claimableTeams.length > 0 && onClaimTeam && (
-                  <div className="mt-2.5 rounded-xl border border-amber-400/40 bg-amber-500/10 p-2.5">
+                  <div className="mt-2 rounded-xl border border-amber-400/40 bg-amber-500/10 p-2.5">
                     <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 mb-1.5">
                       Claim a Franchise to Join Bidding
                     </div>
@@ -734,38 +763,44 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                 )}
 
                 {/* FRANCHISE BRANDED TOUCH TARGET PADDLE BUTTON */}
-                <button
-                  type="button"
-                  disabled={!canBid || !myTeam}
-                  onClick={() => myTeam && onBid(myTeam.teamCode)}
-                  style={
-                    canBid && myTheme
-                      ? { background: myTheme.buttonGradient, color: myTheme.buttonText }
-                      : undefined
-                  }
-                  className={`mt-2.5 flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-xl py-3.5 font-display text-lg font-black uppercase tracking-wider transition ${canBid
-                      ? 'shadow-xl cursor-pointer active:scale-95 border border-white/25'
-                      : 'cursor-not-allowed opacity-55 border border-white/10 bg-white/5 text-slate-400'
-                    }`}
-                >
-                  {canBid && myTeam ? (
-                    <>
-                      <FranchiseLogo teamCode={myTeam.teamCode} size="xs" />
-                      <span className="tabular-nums">
-                        RAISE {myTeam.teamCode} PADDLE • {formatLakhs(nextMin)}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Hand className="h-5 w-5" />
-                      <span className="text-xs">{blockReason || 'Bidding Unavailable'}</span>
-                    </>
-                  )}
-                </button>
+                <div ref={mobilePaddleRef}>
+                  <button
+                    type="button"
+                    disabled={!canBid || !myTeam}
+                    onClick={() => {
+                      if (!myTeam) return;
+                      hapticTap();
+                      onBid(myTeam.teamCode);
+                    }}
+                    style={
+                      canBid && myTheme
+                        ? { background: myTheme.buttonGradient, color: myTheme.buttonText }
+                        : undefined
+                    }
+                    className={`mt-2 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl py-3 font-display text-base font-black uppercase tracking-wider transition ${canBid
+                        ? 'shadow-xl cursor-pointer active:scale-95 border border-white/25'
+                        : 'cursor-not-allowed opacity-55 border border-white/10 bg-white/5 text-slate-400'
+                      }`}
+                  >
+                    {canBid && myTeam ? (
+                      <>
+                        <FranchiseLogo teamCode={myTeam.teamCode} size="xs" />
+                        <span className="tabular-nums">
+                          RAISE {myTeam.teamCode} PADDLE • {formatLakhs(nextMin)}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Hand className="h-5 w-5" />
+                        <span className="text-xs">{blockReason || 'Bidding Unavailable'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
 
                 {/* Jump Bids & Pass Row */}
                 {myTeam && (
-                  <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  <div className="mt-1.5 grid grid-cols-4 gap-1.5">
                     {[25, 50, 100].map((jump) => {
                       const jumpTarget = Math.ceil((nextMin + jump) / 5) * 5;
                       const jumpAffordable = canBid && jumpTarget <= myTeam.purseRemainingLakhs;
@@ -774,8 +809,11 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                           key={jump}
                           type="button"
                           disabled={!jumpAffordable}
-                          onClick={() => onBid(myTeam.teamCode, jumpTarget)}
-                          className="flex min-h-[40px] items-center justify-center rounded-lg border border-white/10 bg-white/5 py-1.5 font-mono text-[11px] font-bold text-slate-200 transition hover:border-amber-400 hover:bg-amber-500/15 hover:text-amber-300 disabled:opacity-35 active:scale-95"
+                          onClick={() => {
+                            hapticTap();
+                            onBid(myTeam.teamCode, jumpTarget);
+                          }}
+                          className="flex min-h-[38px] items-center justify-center rounded-lg border border-white/10 bg-white/5 py-1 font-mono text-[11px] font-bold text-slate-200 transition hover:border-amber-400 hover:bg-amber-500/15 hover:text-amber-300 disabled:opacity-35 active:scale-95"
                           title={`Jump Bid directly to ${formatLakhs(jumpTarget)}`}
                         >
                           +{jump === 100 ? '1Cr' : `${jump}L`}
@@ -786,8 +824,11 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                     <button
                       type="button"
                       disabled={isLeadingBidder || hasPassed || room.status !== 'ACTIVE'}
-                      onClick={onPass}
-                      className={`flex min-h-[40px] items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-bold transition active:scale-95 ${hasPassed
+                      onClick={() => {
+                        hapticTap();
+                        onPass();
+                      }}
+                      className={`flex min-h-[38px] items-center justify-center gap-1 rounded-lg border py-1 text-[11px] font-bold transition active:scale-95 ${hasPassed
                           ? 'border-rose-500/40 bg-rose-500/20 text-rose-300'
                           : 'border-white/10 bg-white/5 text-slate-300 hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-35'
                         }`}

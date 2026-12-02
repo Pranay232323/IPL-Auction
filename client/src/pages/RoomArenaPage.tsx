@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Socket } from 'socket.io-client';
-import { Gavel, Users, ListFilter, Mic, ArrowLeftRight } from 'lucide-react';
+import { Gavel, Users, ListFilter, ArrowLeftRight, BellOff, MessageSquare, Ban, Hand } from 'lucide-react';
 import { apiRequest } from '../api/http';
 import { AnalysisDashboard } from '../components/AnalysisDashboard';
 import { AuctionStage } from '../components/AuctionStage';
@@ -17,14 +17,215 @@ import {
   PublicUser,
   RoomAnalysisReport,
   RoomSnapshot,
+  RoomStatus,
+  RoomTeamState,
   RTMPromptState,
   TeamCode,
   TradeDTO,
   VoicePeerMeta,
 } from '../types';
 import { playBidBlip, playSoldGavel, playUnsoldStamp } from '../utils/sound';
-import { formatLakhs } from '../utils/format';
-import { PlayerHeadshot } from '../utils/playerPhotos';
+import { formatLakhs, getFranchiseMeta } from '../utils/format';
+import { FRANCHISE_CARD_THEMES, FranchiseLogo } from '../utils/franchiseAssets';
+import { hapticTap, hapticUrgent, isMobileViewport } from '../utils/haptics';
+
+interface MobileThumbBidDockProps {
+  room: RoomSnapshot;
+  myTeam: RoomTeamState | null;
+  serverOffsetMs: number;
+  onBid: (teamCode: TeamCode) => void;
+  onPass: () => void;
+  onJumpToStage: () => void;
+  onJumpToChat: () => void;
+}
+
+const MobileThumbBidDock: React.FC<MobileThumbBidDockProps> = React.memo(({
+  room,
+  myTeam,
+  serverOffsetMs,
+  onBid,
+  onPass,
+  onJumpToStage,
+  onJumpToChat,
+}) => {
+  const [remainingMs, setRemainingMs] = useState<number>(room.timerSeconds * 1000);
+  const lot = room.currentLot;
+  const status: RoomStatus = room.status;
+
+  useEffect(() => {
+    if (status === 'PAUSED') {
+      setRemainingMs(room.pausedRemainingMs ?? room.timerSeconds * 1000);
+      return;
+    }
+    if (!room.timerEndsAt || status !== 'ACTIVE') {
+      setRemainingMs(0);
+      return;
+    }
+    const tick = () => {
+      const syncedNow = Date.now() + serverOffsetMs;
+      setRemainingMs(Math.max(0, room.timerEndsAt! - syncedNow));
+    };
+    tick();
+    const id = setInterval(tick, 120);
+    return () => clearInterval(id);
+  }, [room.timerEndsAt, status, room.pausedRemainingMs, room.timerSeconds, serverOffsetMs]);
+
+  if (!lot || lot.status !== 'ON_BLOCK') return null;
+
+  const totalTimerMs = (room.acceleratedMode ? Math.min(8, room.timerSeconds) : room.timerSeconds) * 1000;
+  const pctRemaining = Math.min(100, Math.max(0, (remainingMs / totalTimerMs) * 100));
+  const secondsDisplay = (remainingMs / 1000).toFixed(1);
+  const isUrgent = remainingMs > 0 && remainingMs <= 4000 && status === 'ACTIVE';
+
+  const isLeadingBidder = Boolean(myTeam && lot.currentBidderTeam === myTeam.teamCode);
+  const hasPassed = Boolean(myTeam && room.passedTeams.includes(myTeam.teamCode));
+  const nextMin = lot.nextMinBidLakhs || 0;
+
+  let blockReason: string | null = null;
+  if (!myTeam) {
+    blockReason = 'Spectator';
+  } else if (status === 'PAUSED') {
+    blockReason = 'Paused';
+  } else if (isLeadingBidder) {
+    blockReason = `${myTeam.teamCode} Leading`;
+  } else if (myTeam.squadCount >= room.maxSquadSize) {
+    blockReason = 'Squad Full';
+  } else if (lot.player.isOverseas && myTeam.overseasCount >= room.maxOverseas) {
+    blockReason = 'OS Full';
+  } else if (nextMin > myTeam.purseRemainingLakhs) {
+    blockReason = 'Low Purse';
+  }
+
+  const canBid = !blockReason && Boolean(myTeam && status === 'ACTIVE');
+  const myTheme = myTeam ? FRANCHISE_CARD_THEMES[myTeam.teamCode] : null;
+  const leadingMeta = getFranchiseMeta(lot.currentBidderTeam);
+
+  return (
+    <div className="fixed inset-x-0 bottom-9 z-40 border-t border-amber-400/50 bg-[#050C1D]/95 shadow-[0_-10px_28px_rgba(0,0,0,0.88)] backdrop-blur-md lg:hidden">
+      {/* Slim Top Countdown Bar */}
+      <div className="h-1 w-full bg-stadium-950">
+        <div
+          className={`h-full transition-all duration-100 ${
+            isUrgent ? 'bg-rose-500' : 'bg-gradient-to-r from-emerald-400 to-amber-400'
+          }`}
+          style={{ width: `${pctRemaining}%` }}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+        {/* Tap left readout to jump to Stage card */}
+        <button
+          type="button"
+          onClick={onJumpToStage}
+          className="min-w-0 flex-1 text-left active:opacity-80"
+        >
+          <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider">
+            <span
+              className={`font-mono ${
+                isUrgent ? 'text-rose-400 animate-pulse' : 'text-emerald-400'
+              }`}
+            >
+              {status === 'PAUSED' ? 'PAUSED' : `${secondsDisplay}s`}
+            </span>
+            <span className="text-slate-500">•</span>
+            <span className="truncate text-white font-display text-xs">
+              {lot.player.name}
+            </span>
+          </div>
+
+          <div className="mt-0.5 flex items-center gap-1.5">
+            <span className="font-mono text-sm font-black text-amber-300 tabular-nums">
+              {formatLakhs(lot.currentBidLakhs ?? lot.basePriceLakhs)}
+            </span>
+            {leadingMeta ? (
+              <span
+                className="rounded px-1.5 py-0.5 text-[9px] font-black text-stadium-950"
+                style={{ backgroundColor: leadingMeta.primaryColor }}
+              >
+                {leadingMeta.code}
+              </span>
+            ) : (
+              <span className="text-[10px] text-slate-400 font-semibold">Base</span>
+            )}
+          </div>
+        </button>
+
+        {/* Thumb-Zone Actions */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onJumpToChat}
+            className="flex h-10 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-slate-300 active:scale-95"
+            title="Scroll to Voice & Chat"
+          >
+            <MessageSquare className="h-4 w-4 text-amber-300" />
+          </button>
+
+          {myTeam && (
+            <button
+              type="button"
+              disabled={isLeadingBidder || hasPassed || status !== 'ACTIVE'}
+              onClick={() => {
+                hapticTap();
+                onPass();
+              }}
+              className={`flex h-10 items-center justify-center rounded-lg border px-2.5 text-[11px] font-black uppercase active:scale-95 ${
+                hasPassed
+                  ? 'border-rose-500/40 bg-rose-500/20 text-rose-300'
+                  : 'border-white/15 bg-white/5 text-slate-300 disabled:opacity-35'
+              }`}
+              title="Pass on current player"
+            >
+              <Ban className="h-3.5 w-3.5" />
+            </button>
+          )}
+
+          {myTeam ? (
+            <button
+              type="button"
+              disabled={!canBid}
+              onClick={() => {
+                hapticTap();
+                onBid(myTeam.teamCode);
+              }}
+              style={
+                canBid && myTheme
+                  ? { background: myTheme.buttonGradient, color: myTheme.buttonText }
+                  : undefined
+              }
+              className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-3.5 font-display text-sm font-black uppercase tracking-wider transition ${
+                canBid
+                  ? 'border border-white/25 shadow-lg active:scale-95'
+                  : 'border border-white/10 bg-white/5 text-slate-400 opacity-65'
+              }`}
+            >
+              {canBid ? (
+                <>
+                  <FranchiseLogo teamCode={myTeam.teamCode} size="xs" />
+                  <span className="tabular-nums">{formatLakhs(nextMin)}</span>
+                </>
+              ) : (
+                <>
+                  <Hand className="h-3.5 w-3.5" />
+                  <span className="text-[11px]">{blockReason}</span>
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onJumpToStage}
+              className="btn-sports-paddle flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 text-xs font-black uppercase text-stadium-950 active:scale-95"
+            >
+              <Gavel className="h-3.5 w-3.5" />
+              <span>Stage</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+});
 
 interface RoomArenaPageProps {
   roomCode: string;
@@ -61,8 +262,23 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
   const [showLivePreviewModal, setShowLivePreviewModal] = useState(false);
   const [showTradeHub, setShowTradeHub] = useState(false);
 
-  // Mobile responsive view tab ('stage' | 'teams' | 'pool' | 'comms')
-  const [mobileTab, setMobileTab] = useState<'stage' | 'teams' | 'pool' | 'comms'>('stage');
+  // Mobile responsive view tab ('stage' | 'teams' | 'pool')
+  const [mobileTab, setMobileTab] = useState<'stage' | 'teams' | 'pool'>('stage');
+  const [mobilePaddleVisible, setMobilePaddleVisible] = useState(true);
+  const [mobileChatPopup, setMobileChatPopup] = useState<{
+    id: string;
+    senderName: string;
+    teamCode: TeamCode | null;
+    content: string;
+  } | null>(null);
+  const [mobileChatPopupMuted, setMobileChatPopupMuted] = useState(false);
+
+  const mobileTabRef = useRef(mobileTab);
+  mobileTabRef.current = mobileTab;
+  const mobileChatPopupMutedRef = useRef(mobileChatPopupMuted);
+  mobileChatPopupMutedRef.current = mobileChatPopupMuted;
+  const chatPopupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const seenChatIdsRef = useRef<Set<string>>(new Set());
 
   const showToast = useCallback((msg: string) => {
     setToastError(msg);
@@ -296,6 +512,15 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
     };
 
     const onChatMessage = (msg: ChatMessageDTO) => {
+      const alreadySeen = seenChatIdsRef.current.has(msg.id);
+      if (!alreadySeen) {
+        seenChatIdsRef.current.add(msg.id);
+        if (seenChatIdsRef.current.size > 200) {
+          const oldest = seenChatIdsRef.current.values().next().value;
+          if (oldest) seenChatIdsRef.current.delete(oldest);
+        }
+      }
+
       setRoom((prev) => {
         if (!prev) return prev;
         if (prev.recentChat.some((c) => c.id === msg.id)) return prev;
@@ -304,6 +529,40 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
           recentChat: [...prev.recentChat, msg].slice(-80),
         };
       });
+
+      // Mobile-only non-annoying 2-second popup for messages sent by OTHER managers
+      if (
+        !alreadySeen &&
+        msg.userId !== user.id &&
+        msg.messageType !== 'SYSTEM' &&
+        isMobileViewport() &&
+        !mobileChatPopupMutedRef.current
+      ) {
+        const chatAnchor = document.getElementById('mobile-voice-chat-anchor');
+        const chatVisibleNow =
+          mobileTabRef.current === 'stage' &&
+          Boolean(chatAnchor) &&
+          (() => {
+            const rect = chatAnchor!.getBoundingClientRect();
+            return rect.top < window.innerHeight - 100 && rect.bottom > 80;
+          })();
+
+        if (!chatVisibleNow) {
+          setMobileChatPopup({
+            id: msg.id,
+            senderName: msg.senderName,
+            teamCode: msg.teamCode,
+            content: msg.content,
+          });
+          if (chatPopupTimerRef.current) {
+            clearTimeout(chatPopupTimerRef.current);
+          }
+          chatPopupTimerRef.current = setTimeout(() => {
+            setMobileChatPopup(null);
+            chatPopupTimerRef.current = null;
+          }, 2000);
+        }
+      }
     };
 
     const onChatReaction = (msg: ChatMessageDTO) => {
@@ -323,6 +582,7 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
     };
 
     const onRtmPrompt = (prompt: RTMPromptState) => {
+      hapticUrgent();
       setRoom((prev) => (prev ? { ...prev, rtmPrompt: prompt } : prev));
     };
 
@@ -406,6 +666,10 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
     socket.on('room:player_removed', onPlayerRemoved);
 
     return () => {
+      if (chatPopupTimerRef.current) {
+        clearTimeout(chatPopupTimerRef.current);
+        chatPopupTimerRef.current = null;
+      }
       socket.emit('room:leave', { roomCode });
       socket.off('connect', joinRoomNow);
       socket.off('room:state', onRoomState);
@@ -560,6 +824,59 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
         </div>
       )}
 
+      {/* Mobile-Only Non-Annoying 2-Second Chat Toast Popup (< lg) */}
+      {mobileChatPopup && (
+        <div className="pointer-events-none fixed inset-x-3 top-14 z-50 flex justify-center lg:hidden">
+          <div
+            onClick={() => {
+              setMobileChatPopup(null);
+              if (mobileTab !== 'stage') {
+                setMobileTab('stage');
+              }
+              setTimeout(() => {
+                document
+                  .getElementById('mobile-voice-chat-anchor')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 80);
+            }}
+            className="pointer-events-auto flex w-full max-w-md cursor-pointer items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-[#07132E]/95 px-3 py-2 shadow-2xl backdrop-blur-md active:scale-[0.99]"
+          >
+            <div className="flex min-w-0 items-center gap-2 text-xs">
+              {mobileChatPopup.teamCode ? (
+                <span
+                  className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-black text-stadium-950"
+                  style={{
+                    backgroundColor:
+                      getFranchiseMeta(mobileChatPopup.teamCode)?.primaryColor || '#FACC15',
+                  }}
+                >
+                  {mobileChatPopup.teamCode}
+                </span>
+              ) : (
+                <MessageSquare className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              )}
+              <span className="shrink-0 font-bold text-amber-200">
+                {mobileChatPopup.senderName}:
+              </span>
+              <span className="truncate text-slate-100">{mobileChatPopup.content}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setMobileChatPopupMuted(true);
+                setMobileChatPopup(null);
+              }}
+              className="shrink-0 rounded-md p-1 text-slate-400 hover:text-white"
+              title="Mute chat popups"
+            >
+              <BellOff className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ================= 1. WAITING LOBBY STATE ================= */}
       {room.status === 'WAITING' && (
         <WaitingRoomView
@@ -601,14 +918,13 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
 
       {/* ================= 2. ACTIVE / PAUSED LIVE AUCTION STATE ================= */}
       {(room.status === 'ACTIVE' || room.status === 'PAUSED') && (
-        <>
-          {/* Mobile Navigation Switcher (< 1024px) */}
-          <div className="mb-3 grid grid-cols-4 gap-1 rounded-xl border border-white/10 bg-stadium-900 p-1 lg:hidden">
+        <div className="pb-20 lg:pb-0">
+          {/* Mobile Navigation Switcher (< 1024px) — Stage includes Voice & Chat right below */}
+          <div className="mb-2.5 grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-stadium-900 p-1 lg:hidden">
             {[
-              { id: 'stage', label: 'Stage', icon: Gavel },
+              { id: 'stage', label: 'Stage & Chat', icon: Gavel },
               { id: 'teams', label: '10 Teams', icon: Users },
               { id: 'pool', label: 'Lists', icon: ListFilter },
-              { id: 'comms', label: 'Voice/Chat', icon: Mic },
             ].map((tab) => {
               const Icon = tab.icon;
               const active = mobileTab === tab.id;
@@ -617,9 +933,9 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() =>
-                    setMobileTab(tab.id as 'stage' | 'teams' | 'pool' | 'comms')
+                    setMobileTab(tab.id as 'stage' | 'teams' | 'pool')
                   }
-                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-black transition active:scale-95 ${active
+                  className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-black transition active:scale-95 ${active
                     ? 'bg-amber-500 text-stadium-950 shadow-md shadow-amber-500/20'
                     : 'text-slate-300 hover:bg-white/5'
                     }`}
@@ -649,50 +965,6 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
               </div>
             </div>
           )}
-
-          {/* Mobile Floating Live Auction Quick-Action Bar (Shown on 10 Teams, Lists, Voice/Chat when auction is live) */}
-          {mobileTab !== 'stage' &&
-            (room.status === 'ACTIVE' || room.status === 'PAUSED') &&
-            room.currentLot && (
-              <div className="sticky top-16 z-20 mb-3 flex items-center justify-between gap-2 rounded-xl border border-amber-400/50 bg-stadium-900/95 p-2.5 shadow-xl backdrop-blur-md lg:hidden">
-                <div
-                  className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
-                  onClick={() => setMobileTab('stage')}
-                >
-                  <div className="relative shrink-0">
-                    <PlayerHeadshot player={room.currentLot.player} size="sm" showBadge />
-                    <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
-                    </span>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-[10px] text-amber-400 font-black uppercase tracking-wider">
-                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500" />
-                      <span>LOT #{room.currentLot.lotNumber} LIVE</span>
-                      <span>•</span>
-                      <span className="font-mono text-white">
-                        {formatLakhs(
-                          room.currentLot.currentBidLakhs ?? room.currentLot.basePriceLakhs
-                        )}
-                      </span>
-                    </div>
-                    <div className="truncate font-display text-sm font-black uppercase text-white">
-                      {room.currentLot.player.name}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setMobileTab('stage')}
-                  className="btn-sports-paddle shrink-0 flex items-center gap-1.5 rounded-lg px-3.5 py-2 font-display text-xs font-black uppercase tracking-wider text-stadium-950 active:scale-95"
-                >
-                  <Gavel className="h-3.5 w-3.5" />
-                  <span>BID NOW</span>
-                </button>
-              </div>
-            )}
 
           <div className="grid gap-4 lg:grid-cols-12">
             {/* Left Column: 10 Franchises Live Purse & Squads */}
@@ -743,6 +1015,7 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
                   onOpenLiveRankPreview={() => void fetchLiveAnalysisPreview(true)}
                   onRtmDecision={handleRtmDecision}
                   onRtmRaise={handleRtmRaise}
+                  onMobilePaddleVisibilityChange={setMobilePaddleVisible}
                 />
               </div>
 
@@ -756,10 +1029,11 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
               </div>
             </div>
 
-            {/* Right Column: Live Voice Call & Chat (Always mounted so voice never drops!) */}
+            {/* Right Column on Desktop / Directly Below Stage Card on Mobile */}
             <div
-              className={`${mobileTab === 'comms' ? 'block' : 'hidden'
-                } lg:col-span-3 lg:block`}
+              id="mobile-voice-chat-anchor"
+              className={`${mobileTab === 'stage' ? 'block' : 'hidden'
+                } lg:col-span-3 lg:block scroll-mt-16`}
             >
               <VoiceAndChatPanel
                 socket={socket}
@@ -778,7 +1052,36 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
               />
             </div>
           </div>
-        </>
+
+          {/* Mobile-Only Sticky Thumb-Zone Bid Dock (Shown when scrolling to chat or viewing Teams/Lists) */}
+          {!hammerBanner &&
+            !room.rtmPrompt &&
+            (mobileTab !== 'stage' || !mobilePaddleVisible) && (
+              <MobileThumbBidDock
+                room={room}
+                myTeam={myTeam}
+                serverOffsetMs={serverOffsetMs}
+                onBid={(teamCode) =>
+                  emitWithAckToast('auction:bid', { roomCode, teamCode })
+                }
+                onPass={() => emitWithAckToast('auction:pass', { roomCode })}
+                onJumpToStage={() => {
+                  setMobileTab('stage');
+                  setTimeout(() => {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }, 40);
+                }}
+                onJumpToChat={() => {
+                  setMobileTab('stage');
+                  setTimeout(() => {
+                    document
+                      .getElementById('mobile-voice-chat-anchor')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 60);
+                }}
+              />
+            )}
+        </div>
       )}
 
       {/* ================= 3. COMPLETED POST-AUCTION AI RANKINGS STATE ================= */}

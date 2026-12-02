@@ -30,6 +30,7 @@ import {
   VoicePeerMeta,
 } from '../types';
 import { formatLakhs, getFranchiseMeta } from '../utils/format';
+import { hapticTap } from '../utils/haptics';
 
 interface VoiceAndChatPanelProps {
   socket: Socket | null;
@@ -125,6 +126,8 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [speakingIds, setSpeakingIds] = useState<Set<string>>(new Set());
   const [relayActive, setRelayActive] = useState(false);
+  const [pttMode, setPttMode] = useState(false);
+  const [pttHolding, setPttHolding] = useState(false);
   const [lkParticipants, setLkParticipants] = useState<
     { identity: string; name: string; teamCode: TeamCode | null; muted: boolean }[]
   >([]);
@@ -154,7 +157,7 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
   const vadHangoverUntilRef = useRef<number>(0);
   const callStartedAtRef = useRef<number>(0);
 
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatListRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     apiRequest<VoiceConfigResponse>('/api/voice/config')
@@ -165,7 +168,9 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
   }, []);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (chatListRef.current) {
+      chatListRef.current.scrollTop = chatListRef.current.scrollHeight;
+    }
   }, [chatMessages.length]);
 
   useEffect(() => {
@@ -250,6 +255,8 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
     setInCall(false);
     setConnectingVoice(false);
     setRelayActive(false);
+    setPttMode(false);
+    setPttHolding(false);
     setSpeakingIds(new Set());
   }, [socket, roomCode, closeAllMeshPeers]);
 
@@ -747,21 +754,75 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
     }
   };
 
+  const setMicrophoneMuted = useCallback(
+    async (nextMuted: boolean) => {
+      setMicMuted(nextMuted);
+      micMutedRef.current = nextMuted;
+
+      if (lkRoomRef.current) {
+        await lkRoomRef.current.localParticipant.setMicrophoneEnabled(!nextMuted);
+        syncLiveKitRoster(lkRoomRef.current);
+      } else if (localStreamRef.current) {
+        localStreamRef.current.getAudioTracks().forEach((t) => {
+          t.enabled = !nextMuted;
+        });
+        socket?.emit('voice:mute', { roomCode, muted: nextMuted });
+      }
+    },
+    [roomCode, socket, syncLiveKitRoster]
+  );
+
   const toggleMic = async () => {
     const nextMuted = !micMuted;
-    setMicMuted(nextMuted);
-    micMutedRef.current = nextMuted;
+    if (pttMode && !nextMuted) {
+      setPttMode(false);
+      setPttHolding(false);
+    }
+    await setMicrophoneMuted(nextMuted);
+  };
 
-    if (lkRoomRef.current) {
-      await lkRoomRef.current.localParticipant.setMicrophoneEnabled(!nextMuted);
-      syncLiveKitRoster(lkRoomRef.current);
-    } else if (localStreamRef.current) {
-      localStreamRef.current.getAudioTracks().forEach((t) => {
-        t.enabled = !nextMuted;
-      });
-      socket?.emit('voice:mute', { roomCode, muted: nextMuted });
+  const togglePttMode = async () => {
+    const nextPtt = !pttMode;
+    setPttMode(nextPtt);
+    setPttHolding(false);
+    hapticTap();
+    if (nextPtt) {
+      await setMicrophoneMuted(true);
+    } else {
+      await setMicrophoneMuted(false);
     }
   };
+
+  const startPttHold = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!inCall || !pttMode) return;
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture fallback
+    }
+    if (!pttHolding) {
+      setPttHolding(true);
+      hapticTap();
+      void setMicrophoneMuted(false);
+    }
+  };
+
+  const stopPttHold = () => {
+    if (!pttHolding) return;
+    setPttHolding(false);
+    if (pttMode && inCall) {
+      void setMicrophoneMuted(true);
+    }
+  };
+
+  // Safety guard: release PTT mic if window/tab loses focus on mobile
+  useEffect(() => {
+    if (!pttMode || !pttHolding) return;
+    const onBlur = () => stopPttHold();
+    window.addEventListener('blur', onBlur);
+    return () => window.removeEventListener('blur', onBlur);
+  });
 
   const handleChatSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -852,6 +913,19 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
               </button>
             ) : (
               <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void togglePttMode()}
+                  className={`lg:hidden rounded-lg px-2 py-1.5 text-[10px] font-black uppercase tracking-wider border transition ${
+                    pttMode
+                      ? 'border-amber-400/60 bg-amber-500/25 text-amber-300'
+                      : 'border-white/15 bg-white/5 text-slate-300'
+                  }`}
+                  title="Switch between Open Mic and Hold-to-Talk on mobile"
+                >
+                  {pttMode ? 'PTT' : 'Open'}
+                </button>
+
                 <button
                   type="button"
                   onClick={() => void toggleMic()}
@@ -949,12 +1023,31 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
             </div>
           )}
         </div>
+
+        {/* Mobile-only Quick Hold-to-Talk (PTT) Thumb Pill */}
+        {inCall && pttMode && (
+          <button
+            type="button"
+            onPointerDown={startPttHold}
+            onPointerUp={stopPttHold}
+            onPointerCancel={stopPttHold}
+            onContextMenu={(e) => e.preventDefault()}
+            className={`mt-2.5 flex w-full min-h-[46px] touch-none select-none items-center justify-center gap-2 rounded-xl border font-display text-xs font-black uppercase tracking-widest transition lg:hidden ${
+              pttHolding
+                ? 'border-emerald-300 bg-emerald-500 text-stadium-950 shadow-lg shadow-emerald-500/30 scale-[0.99]'
+                : 'border-amber-400/45 bg-amber-500/15 text-amber-300 active:bg-emerald-500/25'
+            }`}
+          >
+            <Mic className={`h-4 w-4 ${pttHolding ? 'animate-pulse' : ''}`} />
+            <span>{pttHolding ? 'TRANSMITTING LIVE • RELEASE TO MUTE' : 'HOLD TO TALK (PTT)'}</span>
+          </button>
+        )}
       </div>
 
       {/* ================= LIVE TEXT CHAT & BID FEED ================= */}
       <div
         className={`flex flex-col rounded-xl border border-white/10 bg-stadium-900/95 shadow-lg overflow-hidden ${
-          compact ? 'h-[235px]' : 'h-[440px]'
+          compact ? 'h-[235px]' : 'h-[290px] lg:h-[440px]'
         }`}
       >
         {/* Tabs */}
@@ -988,7 +1081,7 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
         {activeTab === 'chat' ? (
           <>
             {/* Messages Stream */}
-            <div className="flex-1 space-y-2 overflow-y-auto p-3">
+            <div ref={chatListRef} className="flex-1 space-y-2 overflow-y-auto p-3">
               {chatMessages.map((msg) => {
                 if (msg.messageType === 'SYSTEM') {
                   return (
@@ -1028,7 +1121,6 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
                   </div>
                 );
               })}
-              <div ref={chatEndRef} />
             </div>
 
             {/* Quick Reactions Bar */}
