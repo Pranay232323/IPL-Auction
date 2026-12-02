@@ -562,28 +562,23 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
 
       {/* ================= 1. WAITING LOBBY STATE ================= */}
       {room.status === 'WAITING' && (
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="lg:col-span-8 xl:col-span-9">
-            <WaitingRoomView
-              room={room}
-              currentUserId={user.id}
-              onClaimTeam={(teamCode) =>
-                emitWithAckToast('room:claim_team', { roomCode, teamCode })
-              }
-              onToggleReady={(isReady) =>
-                emitWithAckToast('room:ready', { roomCode, isReady })
-              }
-              onConfigureBots={(mode, teamCode) =>
-                emitWithAckToast('room:configure_bots', { roomCode, mode, teamCode })
-              }
-              onRemovePlayer={(teamCode, replaceWithBot) =>
-                emitWithAckToast('room:remove_player', { roomCode, teamCode, replaceWithBot })
-              }
-              onStartAuction={() => emitWithAckToast('auction:start', { roomCode })}
-            />
-          </div>
-
-          <div className="lg:col-span-4 xl:col-span-3">
+        <WaitingRoomView
+          room={room}
+          currentUserId={user.id}
+          onClaimTeam={(teamCode) =>
+            emitWithAckToast('room:claim_team', { roomCode, teamCode })
+          }
+          onToggleReady={(isReady) =>
+            emitWithAckToast('room:ready', { roomCode, isReady })
+          }
+          onConfigureBots={(mode, teamCode) =>
+            emitWithAckToast('room:configure_bots', { roomCode, mode, teamCode })
+          }
+          onRemovePlayer={(teamCode, replaceWithBot) =>
+            emitWithAckToast('room:remove_player', { roomCode, teamCode, replaceWithBot })
+          }
+          onStartAuction={() => emitWithAckToast('auction:start', { roomCode })}
+          voiceAndChatNode={
             <VoiceAndChatPanel
               socket={socket}
               roomCode={roomCode}
@@ -592,6 +587,7 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
               chatMessages={room.recentChat}
               recentBids={room.recentBids}
               voiceParticipants={voiceParticipants}
+              compact
               onSendChat={(content) =>
                 socket?.emit('chat:send', { roomCode, content })
               }
@@ -599,8 +595,8 @@ export const RoomArenaPage: React.FC<RoomArenaPageProps> = ({
                 socket?.emit('chat:react', { roomCode, emoji })
               }
             />
-          </div>
-        </div>
+          }
+        />
       )}
 
       {/* ================= 2. ACTIVE / PAUSED LIVE AUCTION STATE ================= */}

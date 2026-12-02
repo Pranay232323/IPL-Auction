@@ -39,6 +39,7 @@ interface VoiceAndChatPanelProps {
   chatMessages: ChatMessageDTO[];
   recentBids: BidEntryDTO[];
   voiceParticipants: VoicePeerMeta[];
+  compact?: boolean;
   onSendChat: (content: string) => void;
   onSendReaction: (emoji: string) => void;
 }
@@ -107,6 +108,7 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
   chatMessages,
   recentBids,
   voiceParticipants,
+  compact = false,
   onSendChat,
   onSendReaction,
 }) => {
@@ -950,7 +952,11 @@ export const VoiceAndChatPanel: React.FC<VoiceAndChatPanelProps> = React.memo(({
       </div>
 
       {/* ================= LIVE TEXT CHAT & BID FEED ================= */}
-      <div className="flex h-[440px] flex-col rounded-xl border border-white/10 bg-stadium-900/95 shadow-lg overflow-hidden">
+      <div
+        className={`flex flex-col rounded-xl border border-white/10 bg-stadium-900/95 shadow-lg overflow-hidden ${
+          compact ? 'h-[235px]' : 'h-[440px]'
+        }`}
+      >
         {/* Tabs */}
         <div className="grid grid-cols-2 border-b border-white/10 p-1.5 bg-stadium-950/90">
           <button

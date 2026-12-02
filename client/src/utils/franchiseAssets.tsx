@@ -505,6 +505,142 @@ export const FranchiseJersey: React.FC<{
   );
 };
 
+export interface FranchiseCardTheme {
+  stadium: string;
+  headerBg: string;
+  borderAccent: string;
+  badgeBg: string;
+  badgeText: string;
+  buttonGradient: string;
+  buttonText: string;
+  sloganBg: string;
+  sloganText: string;
+  purseColor: string;
+}
+
+export const FRANCHISE_CARD_THEMES: Record<TeamCode, FranchiseCardTheme> = {
+  CSK: {
+    stadium: 'Chepauk • Chennai',
+    headerBg: 'from-[#422006] via-[#713F12]/90 to-[#172554]',
+    borderAccent: 'border-yellow-400/35 hover:border-yellow-400/75',
+    badgeBg: '#FACC15',
+    badgeText: '#172554',
+    buttonGradient: 'linear-gradient(135deg, #FACC15 0%, #EAB308 100%)',
+    buttonText: '#0F172A',
+    sloganBg: 'bg-yellow-400/15 border-yellow-400/40',
+    sloganText: 'text-yellow-300',
+    purseColor: 'text-yellow-300',
+  },
+  MI: {
+    stadium: 'Wankhede • Mumbai',
+    headerBg: 'from-[#082F49] via-[#0369A1]/90 to-[#0C4A6E]',
+    borderAccent: 'border-sky-400/35 hover:border-sky-400/75',
+    badgeBg: '#0284C7',
+    badgeText: '#FFFFFF',
+    buttonGradient: 'linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%)',
+    buttonText: '#FFFFFF',
+    sloganBg: 'bg-amber-400/15 border-amber-400/40',
+    sloganText: 'text-amber-300',
+    purseColor: 'text-sky-300',
+  },
+  RCB: {
+    stadium: 'Chinnaswamy • Bengaluru',
+    headerBg: 'from-[#450A0A] via-[#991B1B]/90 to-[#18181B]',
+    borderAccent: 'border-red-500/35 hover:border-red-400/75',
+    badgeBg: '#DC2626',
+    badgeText: '#FEF08A',
+    buttonGradient: 'linear-gradient(135deg, #EF4444 0%, #B91C1C 100%)',
+    buttonText: '#FFFFFF',
+    sloganBg: 'bg-amber-400/15 border-amber-400/40',
+    sloganText: 'text-amber-300',
+    purseColor: 'text-red-300',
+  },
+  KKR: {
+    stadium: 'Eden Gardens • Kolkata',
+    headerBg: 'from-[#2E1065] via-[#581C87]/90 to-[#1E1035]',
+    borderAccent: 'border-purple-400/35 hover:border-amber-400/70',
+    badgeBg: '#7E22CE',
+    badgeText: '#FDE047',
+    buttonGradient: 'linear-gradient(135deg, #9333EA 0%, #6B21A8 100%)',
+    buttonText: '#FEF08A',
+    sloganBg: 'bg-amber-400/15 border-amber-400/40',
+    sloganText: 'text-amber-300',
+    purseColor: 'text-purple-300',
+  },
+  SRH: {
+    stadium: 'Uppal • Hyderabad',
+    headerBg: 'from-[#431407] via-[#C2410C]/90 to-[#18181B]',
+    borderAccent: 'border-orange-500/35 hover:border-orange-400/75',
+    badgeBg: '#F97316',
+    badgeText: '#09090B',
+    buttonGradient: 'linear-gradient(135deg, #FB923C 0%, #EA580C 100%)',
+    buttonText: '#09090B',
+    sloganBg: 'bg-orange-400/15 border-orange-400/40',
+    sloganText: 'text-orange-200',
+    purseColor: 'text-orange-300',
+  },
+  RR: {
+    stadium: 'Sawai Mansingh • Jaipur',
+    headerBg: 'from-[#831843] via-[#BE185D]/90 to-[#1E1B4B]',
+    borderAccent: 'border-pink-500/35 hover:border-pink-400/75',
+    badgeBg: '#EC4899',
+    badgeText: '#FFFFFF',
+    buttonGradient: 'linear-gradient(135deg, #F472B6 0%, #DB2777 100%)',
+    buttonText: '#FFFFFF',
+    sloganBg: 'bg-pink-400/15 border-pink-400/40',
+    sloganText: 'text-pink-200',
+    purseColor: 'text-pink-300',
+  },
+  DC: {
+    stadium: 'Arun Jaitley • Delhi',
+    headerBg: 'from-[#172554] via-[#1D4ED8]/90 to-[#450A0A]',
+    borderAccent: 'border-blue-500/35 hover:border-blue-400/75',
+    badgeBg: '#2563EB',
+    badgeText: '#FFFFFF',
+    buttonGradient: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)',
+    buttonText: '#FFFFFF',
+    sloganBg: 'bg-red-500/15 border-red-400/40',
+    sloganText: 'text-red-300',
+    purseColor: 'text-blue-300',
+  },
+  PBKS: {
+    stadium: 'Mullanpur • Punjab',
+    headerBg: 'from-[#881337] via-[#BE123C]/90 to-[#18181B]',
+    borderAccent: 'border-rose-500/35 hover:border-rose-400/75',
+    badgeBg: '#E11D48',
+    badgeText: '#FFFFFF',
+    buttonGradient: 'linear-gradient(135deg, #F43F5E 0%, #BE123C 100%)',
+    buttonText: '#FFFFFF',
+    sloganBg: 'bg-slate-200/15 border-slate-300/35',
+    sloganText: 'text-slate-100',
+    purseColor: 'text-rose-300',
+  },
+  GT: {
+    stadium: 'Narendra Modi • Ahmedabad',
+    headerBg: 'from-[#090D16] via-[#1E293B]/95 to-[#0C4A6E]',
+    borderAccent: 'border-cyan-400/35 hover:border-amber-400/70',
+    badgeBg: '#38BDF8',
+    badgeText: '#0F172A',
+    buttonGradient: 'linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)',
+    buttonText: '#090D16',
+    sloganBg: 'bg-amber-400/15 border-amber-400/40',
+    sloganText: 'text-amber-300',
+    purseColor: 'text-cyan-300',
+  },
+  LSG: {
+    stadium: 'Ekana • Lucknow',
+    headerBg: 'from-[#042F2E] via-[#0E7490]/90 to-[#155E75]',
+    borderAccent: 'border-teal-400/35 hover:border-orange-400/70',
+    badgeBg: '#06B6D4',
+    badgeText: '#042F2E',
+    buttonGradient: 'linear-gradient(135deg, #22D3EE 0%, #0891B2 100%)',
+    buttonText: '#042F2E',
+    sloganBg: 'bg-orange-400/15 border-orange-400/40',
+    sloganText: 'text-orange-300',
+    purseColor: 'text-teal-300',
+  },
+};
+
 /**
  * Unique Per-Franchise Broadcast Banner / Team Flag Backdrop
  * Renders distinct geometric crests, diagonal pennant stripes, and stadium motifs
@@ -522,19 +658,17 @@ export const FranchiseBannerBackground: React.FC<{
         <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
           <defs>
             <linearGradient id="bg_csk" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#1E293B" />
-              <stop offset="55%" stopColor="#172554" />
-              <stop offset="100%" stopColor="#422006" />
+              <stop offset="0%" stopColor="#1E3A8A" />
+              <stop offset="52%" stopColor="#854D0E" />
+              <stop offset="100%" stopColor="#CA8A04" />
             </linearGradient>
           </defs>
           <rect width="320" height="180" fill="url(#bg_csk)" />
-          {/* Diagonal Chepauk Gold Flag Pennants */}
-          <polygon points="180,0 260,0 160,180 80,180" fill="#FACC15" fillOpacity="0.14" />
-          <polygon points="270,0 320,0 220,180 170,180" fill="#EAB308" fillOpacity="0.20" />
-          <polygon points="0,0 50,0 0,75" fill="#DC2626" fillOpacity="0.22" />
-          {/* Roaring Lion Crown Silhouette Watermark */}
-          <path d="M235 42 L252 64 L270 46 L282 72 L298 58 L292 108 H222 L218 60 Z" fill="#FACC15" fillOpacity="0.12" />
-          <line x1="0" y1="145" x2="320" y2="145" stroke="#FACC15" strokeOpacity="0.15" strokeWidth="1" />
+          <polygon points="170,0 245,0 145,180 70,180" fill="#FACC15" fillOpacity="0.28" />
+          <polygon points="255,0 320,0 220,180 155,180" fill="#FDE047" fillOpacity="0.32" />
+          <polygon points="0,0 64,0 0,92" fill="#DC2626" fillOpacity="0.32" />
+          <path d="M225 36 L245 62 L268 40 L282 70 L302 52 L294 114 H214 L208 58 Z" fill="#FEF08A" fillOpacity="0.24" />
+          <line x1="0" y1="146" x2="320" y2="146" stroke="#FACC15" strokeOpacity="0.35" strokeWidth="2" />
         </svg>
       );
 
@@ -544,16 +678,15 @@ export const FranchiseBannerBackground: React.FC<{
           <defs>
             <linearGradient id="bg_mi" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#082F49" />
-              <stop offset="60%" stopColor="#0C4A6E" />
-              <stop offset="100%" stopColor="#0369A1" />
+              <stop offset="55%" stopColor="#0369A1" />
+              <stop offset="100%" stopColor="#0284C7" />
             </linearGradient>
           </defs>
           <rect width="320" height="180" fill="url(#bg_mi)" />
-          {/* Gold Chakra Sunburst Rays */}
-          <circle cx="255" cy="70" r="68" stroke="#F59E0B" strokeOpacity="0.16" strokeWidth="12" strokeDasharray="12 8" fill="none" />
-          <circle cx="255" cy="70" r="42" stroke="#FBBF24" strokeOpacity="0.18" strokeWidth="2" fill="none" />
-          <polygon points="200,0 320,0 320,45 140,180 95,180" fill="#F59E0B" fillOpacity="0.12" />
-          <path d="M0 140 Q80 120 160 145 T320 135 V180 H0 Z" fill="#0284C7" fillOpacity="0.22" />
+          <circle cx="262" cy="70" r="72" stroke="#F59E0B" strokeOpacity="0.35" strokeWidth="14" strokeDasharray="14 8" fill="none" />
+          <circle cx="262" cy="70" r="42" stroke="#FDE047" strokeOpacity="0.35" strokeWidth="3" fill="none" />
+          <polygon points="190,0 320,0 320,45 130,180 85,180" fill="#F59E0B" fillOpacity="0.22" />
+          <path d="M0 135 Q85 112 165 140 T320 128 V180 H0 Z" fill="#0EA5E9" fillOpacity="0.28" />
         </svg>
       );
 
@@ -563,16 +696,14 @@ export const FranchiseBannerBackground: React.FC<{
           <defs>
             <linearGradient id="bg_rcb" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#18181B" />
-              <stop offset="55%" stopColor="#450A0A" />
-              <stop offset="100%" stopColor="#7F1D1D" />
+              <stop offset="52%" stopColor="#7F1D1D" />
+              <stop offset="100%" stopColor="#B91C1C" />
             </linearGradient>
           </defs>
           <rect width="320" height="180" fill="url(#bg_rcb)" />
-          {/* Crimson & Gold Royal Sash */}
-          <polygon points="210,0 320,0 320,180 120,180" fill="#DC2626" fillOpacity="0.22" />
-          <polygon points="198,0 212,0 122,180 108,180" fill="#FBBF24" fillOpacity="0.26" />
-          {/* Shield & Crown Watermark */}
-          <path d="M258 32 L288 46 V78 C288 100 258 115 258 115 C258 115 228 100 228 78 V46 Z" stroke="#FBBF24" strokeOpacity="0.18" strokeWidth="3" fill="#FBBF24" fillOpacity="0.06" />
+          <polygon points="205,0 320,0 320,180 115,180" fill="#DC2626" fillOpacity="0.38" />
+          <polygon points="190,0 208,0 118,180 100,180" fill="#FBBF24" fillOpacity="0.45" />
+          <path d="M258 28 L292 44 V80 C292 104 258 122 258 122 C258 122 224 104 224 80 V44 Z" stroke="#FBBF24" strokeOpacity="0.35" strokeWidth="3" fill="#FBBF24" fillOpacity="0.12" />
         </svg>
       );
 
@@ -582,15 +713,14 @@ export const FranchiseBannerBackground: React.FC<{
           <defs>
             <linearGradient id="bg_kkr" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#1E1035" />
-              <stop offset="55%" stopColor="#3B0764" />
-              <stop offset="100%" stopColor="#4C1D95" />
+              <stop offset="50%" stopColor="#4C1D95" />
+              <stop offset="100%" stopColor="#6D28D9" />
             </linearGradient>
           </defs>
           <rect width="320" height="180" fill="url(#bg_kkr)" />
-          {/* Imperial Purple & Gold V-Chevron Pennant */}
-          <polygon points="160,110 320,20 320,55 160,145 0,55 0,20" fill="#EAB308" fillOpacity="0.15" />
-          <polygon points="160,135 320,45 320,62 160,152 0,62 0,45" fill="#FDE047" fillOpacity="0.12" />
-          <path d="M245 30 L272 45 V75 C272 95 245 108 245 108 C245 108 218 95 218 75 V45 Z" fill="#EAB308" fillOpacity="0.10" />
+          <polygon points="160,104 320,16 320,52 160,140 0,52 0,16" fill="#EAB308" fillOpacity="0.32" />
+          <polygon points="160,132 320,44 320,62 160,150 0,62 0,44" fill="#FDE047" fillOpacity="0.24" />
+          <path d="M248 26 L276 42 V76 C276 98 248 112 248 112 C248 112 220 98 220 76 V42 Z" fill="#FDE047" fillOpacity="0.18" />
         </svg>
       );
 
@@ -600,17 +730,16 @@ export const FranchiseBannerBackground: React.FC<{
           <defs>
             <linearGradient id="bg_srh" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#18181B" />
-              <stop offset="55%" stopColor="#431407" />
-              <stop offset="100%" stopColor="#9A3412" />
+              <stop offset="52%" stopColor="#9A3412" />
+              <stop offset="100%" stopColor="#EA580C" />
             </linearGradient>
           </defs>
           <rect width="320" height="180" fill="url(#bg_srh)" />
-          {/* Rising Sunburst Rays */}
-          <circle cx="260" cy="110" r="56" fill="#F97316" fillOpacity="0.18" />
-          <polygon points="260,110 150,0 195,0" fill="#FBBF24" fillOpacity="0.10" />
-          <polygon points="260,110 230,0 275,0" fill="#F97316" fillOpacity="0.14" />
-          <polygon points="260,110 300,0 320,0 320,45" fill="#FBBF24" fillOpacity="0.12" />
-          <rect x="0" y="156" width="320" height="24" fill="#09090B" fillOpacity="0.45" />
+          <circle cx="262" cy="112" r="58" fill="#FB923C" fillOpacity="0.32" />
+          <polygon points="262,112 140,0 188,0" fill="#FDE047" fillOpacity="0.22" />
+          <polygon points="262,112 222,0 270,0" fill="#F97316" fillOpacity="0.28" />
+          <polygon points="262,112 296,0 320,0 320,48" fill="#FBBF24" fillOpacity="0.25" />
+          <rect x="0" y="152" width="320" height="28" fill="#09090B" fillOpacity="0.45" />
         </svg>
       );
 
@@ -620,15 +749,14 @@ export const FranchiseBannerBackground: React.FC<{
           <defs>
             <linearGradient id="bg_rr" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#1E1B4B" />
-              <stop offset="55%" stopColor="#831843" />
-              <stop offset="100%" stopColor="#BE185D" />
+              <stop offset="50%" stopColor="#9D174D" />
+              <stop offset="100%" stopColor="#DB2777" />
             </linearGradient>
           </defs>
           <rect width="320" height="180" fill="url(#bg_rr)" />
-          {/* Pink City Diamond Lattice & Royal Crown */}
-          <polygon points="210,0 320,0 320,180 130,180" fill="#EC4899" fillOpacity="0.18" />
-          <polygon points="195,0 210,0 130,180 115,180" fill="#2563EB" fillOpacity="0.35" />
-          <path d="M228 82 L240 52 L256 72 L272 48 L288 72 L300 52 L294 88 H234 Z" fill="#FDE047" fillOpacity="0.16" />
+          <polygon points="205,0 320,0 320,180 125,180" fill="#EC4899" fillOpacity="0.32" />
+          <polygon points="186,0 206,0 126,180 106,180" fill="#2563EB" fillOpacity="0.55" />
+          <path d="M222 86 L236 48 L254 72 L272 42 L290 72 L304 48 L296 92 H230 Z" fill="#FDE047" fillOpacity="0.28" />
         </svg>
       );
 
@@ -638,15 +766,14 @@ export const FranchiseBannerBackground: React.FC<{
           <defs>
             <linearGradient id="bg_dc" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#0F172A" />
-              <stop offset="55%" stopColor="#1E3A8A" />
-              <stop offset="100%" stopColor="#1D4ED8" />
+              <stop offset="50%" stopColor="#1E3A8A" />
+              <stop offset="100%" stopColor="#2563EB" />
             </linearGradient>
           </defs>
           <rect width="320" height="180" fill="url(#bg_dc)" />
-          {/* Electric Blue & Crimson Speed Stripes */}
-          <polygon points="220,0 265,0 175,180 130,180" fill="#EF4444" fillOpacity="0.22" />
-          <polygon points="275,0 305,0 215,180 185,180" fill="#3B82F6" fillOpacity="0.25" />
-          <circle cx="260" cy="65" r="46" stroke="#EF4444" strokeOpacity="0.22" strokeWidth="3" fill="none" />
+          <polygon points="212,0 262,0 172,180 122,180" fill="#EF4444" fillOpacity="0.42" />
+          <polygon points="272,0 306,0 216,180 182,180" fill="#60A5FA" fillOpacity="0.35" />
+          <circle cx="262" cy="65" r="48" stroke="#EF4444" strokeOpacity="0.38" strokeWidth="4" fill="none" />
         </svg>
       );
 
@@ -656,15 +783,14 @@ export const FranchiseBannerBackground: React.FC<{
           <defs>
             <linearGradient id="bg_pbks" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#18181B" />
-              <stop offset="55%" stopColor="#881337" />
-              <stop offset="100%" stopColor="#BE123C" />
+              <stop offset="52%" stopColor="#9F1239" />
+              <stop offset="100%" stopColor="#E11D48" />
             </linearGradient>
           </defs>
           <rect width="320" height="180" fill="url(#bg_pbks)" />
-          {/* Scarlet & Metallic Silver Banner */}
-          <polygon points="200,0 245,0 145,180 100,180" fill="#CBD5E1" fillOpacity="0.14" />
-          <polygon points="255,0 320,0 320,180 165,180" fill="#E11D48" fillOpacity="0.22" />
-          <path d="M256 36 L286 50 V84 C286 105 256 120 256 120 C256 120 226 105 226 84 V50 Z" stroke="#CBD5E1" strokeOpacity="0.20" strokeWidth="2.5" fill="none" />
+          <polygon points="196,0 242,0 142,180 96,180" fill="#E2E8F0" fillOpacity="0.26" />
+          <polygon points="252,0 320,0 320,180 162,180" fill="#F43F5E" fillOpacity="0.35" />
+          <path d="M256 32 L290 48 V86 C290 108 256 124 256 124 C256 124 222 108 222 86 V48 Z" stroke="#F1F5F9" strokeOpacity="0.35" strokeWidth="3" fill="#F1F5F9" fillOpacity="0.08" />
         </svg>
       );
 
@@ -675,14 +801,13 @@ export const FranchiseBannerBackground: React.FC<{
             <linearGradient id="bg_gt" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#090D16" />
               <stop offset="55%" stopColor="#0F172A" />
-              <stop offset="100%" stopColor="#1E293B" />
+              <stop offset="100%" stopColor="#0C4A6E" />
             </linearGradient>
           </defs>
           <rect width="320" height="180" fill="url(#bg_gt)" />
-          {/* Midnight Navy & Lightning Gold Chevron */}
-          <polygon points="270,15 215,92 252,92 232,155 298,74 260,74" fill="#FACC15" fillOpacity="0.16" />
-          <path d="M0 140 C90 110 210 110 320 150 V180 H0 Z" fill="#38BDF8" fillOpacity="0.14" />
-          <line x1="0" y1="36" x2="320" y2="112" stroke="#38BDF8" strokeOpacity="0.16" strokeWidth="2" />
+          <polygon points="274,12 214,94 252,94 230,162 302,74 262,74" fill="#FACC15" fillOpacity="0.34" />
+          <path d="M0 138 C90 106 210 106 320 148 V180 H0 Z" fill="#38BDF8" fillOpacity="0.26" />
+          <line x1="0" y1="32" x2="320" y2="112" stroke="#38BDF8" strokeOpacity="0.32" strokeWidth="3" />
         </svg>
       );
 
@@ -692,16 +817,15 @@ export const FranchiseBannerBackground: React.FC<{
           <defs>
             <linearGradient id="bg_lsg" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#042F2E" />
-              <stop offset="55%" stopColor="#0E7490" />
-              <stop offset="100%" stopColor="#155E75" />
+              <stop offset="52%" stopColor="#0E7490" />
+              <stop offset="100%" stopColor="#0891B2" />
             </linearGradient>
           </defs>
           <rect width="320" height="180" fill="url(#bg_lsg)" />
-          {/* Tri-color Ekana Wing Stripes */}
-          <polygon points="180,0 220,0 130,180 90,180" fill="#F97316" fillOpacity="0.18" />
-          <polygon points="225,0 265,0 175,180 135,180" fill="#FFFFFF" fillOpacity="0.10" />
-          <polygon points="270,0 310,0 220,180 180,180" fill="#10B981" fillOpacity="0.16" />
-          <path d="M250 58 L295 40 L272 78 L302 90 L254 96 Z" fill="#F97316" fillOpacity="0.18" />
+          <polygon points="175,0 218,0 128,180 85,180" fill="#F97316" fillOpacity="0.32" />
+          <polygon points="222,0 262,0 172,180 132,180" fill="#FFFFFF" fillOpacity="0.18" />
+          <polygon points="266,0 308,0 218,180 176,180" fill="#10B981" fillOpacity="0.30" />
+          <path d="M248 54 L298 36 L272 78 L304 92 L252 98 Z" fill="#FB923C" fillOpacity="0.32" />
         </svg>
       );
 

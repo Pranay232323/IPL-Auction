@@ -157,20 +157,18 @@ const BiddingClockBug: React.FC<BiddingClockBugProps> = React.memo(({
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
-            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-              isUrgent
+            className={`h-2.5 w-2.5 shrink-0 rounded-full ${isUrgent
                 ? 'bg-rose-500 animate-ping'
                 : status === 'PAUSED'
                   ? 'bg-amber-400'
                   : 'bg-emerald-400 animate-pulse'
-            }`}
+              }`}
           />
           <span
-            className={`truncate text-xs font-black uppercase tracking-wider ${
-              isUrgent
+            className={`truncate text-xs font-black uppercase tracking-wider ${isUrgent
                 ? 'text-rose-400 font-extrabold'
                 : 'text-slate-300'
-            }`}
+              }`}
           >
             {status === 'PAUSED'
               ? 'AUCTION PAUSED'
@@ -181,13 +179,12 @@ const BiddingClockBug: React.FC<BiddingClockBugProps> = React.memo(({
         </div>
 
         <span
-          className={`tabular-nums font-mono text-2xl font-black shrink-0 ${
-            isUrgent
+          className={`tabular-nums font-mono text-2xl font-black shrink-0 ${isUrgent
               ? 'animate-pulse text-rose-400 drop-shadow-[0_0_12px_rgba(244,63,94,0.8)]'
               : status === 'PAUSED'
                 ? 'text-amber-300'
                 : 'text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.4)]'
-          }`}
+            }`}
         >
           {secondsDisplay}s
         </span>
@@ -195,11 +192,10 @@ const BiddingClockBug: React.FC<BiddingClockBugProps> = React.memo(({
 
       <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-stadium-950 p-0.5 border border-white/10 shadow-inner">
         <div
-          className={`h-full rounded-full transition-all duration-100 ${
-            isUrgent
+          className={`h-full rounded-full transition-all duration-100 ${isUrgent
               ? 'bg-gradient-to-r from-rose-500 via-rose-600 to-red-600 shadow-[0_0_15px_rgba(244,63,94,0.9)]'
               : 'bg-gradient-to-r from-emerald-400 via-amber-400 to-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]'
-          }`}
+            }`}
           style={{ width: `${pctRemaining}%` }}
         />
       </div>
@@ -397,11 +393,10 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                 cancelAuctioneerSpeech();
               }
             }}
-            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-black uppercase tracking-wider transition ${
-              speechEnabled
+            className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-black uppercase tracking-wider transition ${speechEnabled
                 ? 'border-amber-400 bg-amber-500/25 text-amber-300 shadow-md shadow-amber-500/20'
                 : 'border-rose-500/50 bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/40'
-            }`}
+              }`}
             title={
               speechEnabled
                 ? 'AI Announcer Voice: ON (Click to MUTE speech for bids, sold and unsold)'
@@ -483,9 +478,8 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                   title="Not interested? AI bots will bid according to player's market capability and hammer smoothly"
                 >
                   <Gavel
-                    className={`h-3.5 w-3.5 text-amber-400 ${
-                      droppingHammer ? 'animate-bounce' : ''
-                    }`}
+                    className={`h-3.5 w-3.5 text-amber-400 ${droppingHammer ? 'animate-bounce' : ''
+                      }`}
                   />
                   <span className="hidden md:inline">
                     {droppingHammer ? 'Dropping Gavel...' : 'Pass to AI / Hammer'}
@@ -498,11 +492,10 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
 
               <button
                 onClick={() => onToggleAccelerated(!room.acceleratedMode)}
-                className={`flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition ${
-                  room.acceleratedMode
+                className={`flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition ${room.acceleratedMode
                     ? 'border-purple-400 bg-purple-500/20 text-purple-200'
                     : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
+                  }`}
                 title="Toggle 7-second Accelerated Countdown"
               >
                 <Zap className="h-3.5 w-3.5" />
@@ -547,11 +540,10 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
         {hammerBanner && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-stadium-950/92 p-6 text-center backdrop-blur-md">
             <div
-              className={`animate-stamp rounded-2xl border-4 px-8 py-5 shadow-2xl ${
-                hammerBanner.type === 'SOLD'
+              className={`animate-stamp rounded-2xl border-4 px-8 py-5 shadow-2xl ${hammerBanner.type === 'SOLD'
                   ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300 shadow-emerald-500/25'
                   : 'border-rose-400 bg-rose-500/20 text-rose-300 shadow-rose-500/25'
-              }`}
+                }`}
             >
               <div className="flex items-center justify-center gap-2 text-3xl font-black tracking-widest sm:text-5xl">
                 <Gavel className="h-8 w-8 sm:h-11 sm:w-11" />
@@ -637,9 +629,8 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                     title={wishlistMap.has(p.id) ? 'Remove Wishlist' : 'Star Wishlist'}
                   >
                     <Star
-                      className={`h-5 w-5 ${
-                        wishlistMap.has(p.id) ? 'fill-amber-400 text-amber-400' : ''
-                      }`}
+                      className={`h-5 w-5 ${wishlistMap.has(p.id) ? 'fill-amber-400 text-amber-400' : ''
+                        }`}
                     />
                   </button>
                 </div>
@@ -731,11 +722,10 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                   type="button"
                   disabled={!canBid || !myTeam}
                   onClick={() => myTeam && onBid(myTeam.teamCode)}
-                  className={`mt-2.5 btn-sports-paddle flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl py-3.5 font-display text-lg font-black uppercase tracking-wider transition ${
-                    canBid
+                  className={`mt-2.5 btn-sports-paddle flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl py-3.5 font-display text-lg font-black uppercase tracking-wider transition ${canBid
                       ? 'text-stadium-950 shadow-xl cursor-pointer active:scale-98'
                       : 'cursor-not-allowed opacity-50 border border-white/10 bg-white/5 text-slate-400'
-                  }`}
+                    }`}
                 >
                   <Hand className="h-5 w-5" />
                   {canBid ? (
@@ -771,11 +761,10 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                       type="button"
                       disabled={isLeadingBidder || hasPassed || room.status !== 'ACTIVE'}
                       onClick={onPass}
-                      className={`flex min-h-[40px] items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-bold transition active:scale-95 ${
-                        hasPassed
+                      className={`flex min-h-[40px] items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-bold transition active:scale-95 ${hasPassed
                           ? 'border-rose-500/40 bg-rose-500/20 text-rose-300'
                           : 'border-white/10 bg-white/5 text-slate-300 hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-35'
-                      }`}
+                        }`}
                     >
                       <Ban className="h-3 w-3" />
                       <span>{hasPassed ? 'Passed' : 'Pass'}</span>
@@ -886,20 +875,18 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                           {roleFullLabel(p.role)}
                         </span>
                         <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${
-                            p.isCapped
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${p.isCapped
                               ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
                               : 'bg-purple-500/15 text-purple-300 border border-purple-500/30'
-                          }`}
+                            }`}
                         >
                           {p.isCapped ? 'Capped' : 'Uncapped'}
                         </span>
                         <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${
-                            p.isOverseas
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${p.isOverseas
                               ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
                               : 'bg-orange-500/15 text-orange-300 border border-orange-500/30'
-                          }`}
+                            }`}
                         >
                           {p.isOverseas ? 'Overseas' : 'Indian'}
                         </span>
@@ -918,11 +905,10 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                         <button
                           type="button"
                           onClick={() => toggleWishlist(room.code, p.id)}
-                          className={`rounded-xl p-1.5 transition ${
-                            wishlistMap.has(p.id)
+                          className={`rounded-xl p-1.5 transition ${wishlistMap.has(p.id)
                               ? 'bg-amber-500/20 text-amber-400'
                               : 'bg-white/5 text-slate-500 hover:text-amber-400'
-                          }`}
+                            }`}
                           title={
                             wishlistMap.has(p.id)
                               ? 'Remove from War Room Wishlist'
@@ -930,9 +916,8 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                           }
                         >
                           <Star
-                            className={`h-5 w-5 ${
-                              wishlistMap.has(p.id) ? 'fill-amber-400' : ''
-                            }`}
+                            className={`h-5 w-5 ${wishlistMap.has(p.id) ? 'fill-amber-400' : ''
+                              }`}
                           />
                         </button>
                       </div>
@@ -975,11 +960,10 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                     </div>
                     {wishlistMap.get(p.id)?.maxBudgetLakhs && lot.currentBidLakhs && (
                       <span
-                        className={`font-mono font-bold ${
-                          lot.currentBidLakhs <= wishlistMap.get(p.id)!.maxBudgetLakhs!
+                        className={`font-mono font-bold ${lot.currentBidLakhs <= wishlistMap.get(p.id)!.maxBudgetLakhs!
                             ? 'text-emerald-400'
                             : 'text-rose-400'
-                        }`}
+                          }`}
                       >
                         {lot.currentBidLakhs <= wishlistMap.get(p.id)!.maxBudgetLakhs!
                           ? 'Within Budget'
@@ -1146,11 +1130,10 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                     type="button"
                     disabled={!canBid || !myTeam}
                     onClick={() => myTeam && onBid(myTeam.teamCode)}
-                    className={`btn-sports-paddle flex w-full items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 font-display text-lg font-black uppercase tracking-wider transition ${
-                      canBid
+                    className={`btn-sports-paddle flex w-full items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 font-display text-lg font-black uppercase tracking-wider transition ${canBid
                         ? 'text-stadium-950 shadow-xl cursor-pointer'
                         : 'cursor-not-allowed opacity-50 border border-white/10 bg-white/5 text-slate-400 shadow-none'
-                    }`}
+                      }`}
                   >
                     <Hand className="h-6 w-6" />
                     {canBid ? (
@@ -1187,11 +1170,10 @@ export const AuctionStage: React.FC<AuctionStageProps> = React.memo(({
                         type="button"
                         disabled={isLeadingBidder || hasPassed || room.status !== 'ACTIVE'}
                         onClick={onPass}
-                        className={`flex items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-bold transition ${
-                          hasPassed
+                        className={`flex items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-bold transition ${hasPassed
                             ? 'border-rose-500/40 bg-rose-500/20 text-rose-300'
                             : 'border-white/10 bg-white/5 text-slate-300 hover:bg-rose-500/15 hover:text-rose-300 disabled:opacity-35'
-                        }`}
+                          }`}
                       >
                         <Ban className="h-3 w-3" />
                         <span>{hasPassed ? 'Passed' : 'Pass'}</span>
